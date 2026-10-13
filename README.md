@@ -118,8 +118,8 @@ Next steps are in [Getting started](https://rouret.github.io/lyn/guide/getting-s
 ## Example
 
 [`examples/feedback-board`](examples/feedback-board) is a complete
-product-feedback API: Postgres, migrations, validation, transactions, CORS
-and tests.
+product-feedback API: Postgres, migrations, sign-in, votes tied to
+users, validation, transactions, CORS and tests.
 
 ## Roadmap
 

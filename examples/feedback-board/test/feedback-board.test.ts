@@ -1,12 +1,19 @@
-import { sql } from "@rouret/lyn/db";
+import { eq, sql } from "@rouret/lyn/db";
 import { $ } from "bun";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { createApp } from "../src/app";
+import { user } from "../src/db/schema";
 import { seedDemoBoard } from "../src/seed";
 
 const TEST_DATABASE_URL = Bun.env.TEST_DATABASE_URL;
 const WIDGET_ORIGIN = "https://acme.dev";
 const PROJECT_ROOT = `${import.meta.dir}/..`;
+const AUTH_ENV = {
+  BETTER_AUTH_SECRET: "test-only-6Qm2Zr9Kx4Pw7Lb1Nv8Hc3Td5Gs0YfJ",
+  BETTER_AUTH_URL: "http://feedback.test",
+};
+const PASSWORD = "correct horse battery staple";
+const ALL_TABLES = "votes, posts, boards, session, account, verification, \"user\"";
 
 type Post = { id: string; title: string; status: string; voteCount: number };
 type PostPage = { posts: Post[]; page: number; hasMore: boolean };
@@ -14,17 +21,32 @@ type PostPage = { posts: Post[]; page: number; hasMore: boolean };
 describe.skipIf(!TEST_DATABASE_URL)("feedback board", () => {
   let app: ReturnType<typeof createApp>;
 
-  const request = (method: string, path: string, body?: object) =>
+  const request = (method: string, path: string, body?: object, cookie?: string) =>
     app.handle(
       new Request(`http://feedback.test${path}`, {
         method,
         headers: {
           Origin: WIDGET_ORIGIN,
           ...(body ? { "Content-Type": "application/json" } : {}),
+          ...(cookie ? { Cookie: cookie } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
       })
     );
+
+  // Signs up through better-auth, marks the email verified, and returns the session cookie.
+  const signedIn = async (email: string) => {
+    await app.auth.api.signUpEmail({ body: { email, password: PASSWORD, name: email } });
+    await app.db.update(user).set({ emailVerified: true }).where(eq(user.email, email));
+    const { headers } = await app.auth.api.signInEmail({
+      body: { email, password: PASSWORD },
+      returnHeaders: true,
+    });
+    return headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(";")[0])
+      .join("; ");
+  };
 
   const json = async <T>(response: Response) => (await response.json()) as T;
 
@@ -37,11 +59,14 @@ describe.skipIf(!TEST_DATABASE_URL)("feedback board", () => {
   };
 
   beforeAll(async () => {
-    Bun.env.ALLOWED_ORIGINS = WIDGET_ORIGIN;
+    Object.assign(Bun.env, AUTH_ENV, {
+      ALLOWED_ORIGINS: WIDGET_ORIGIN,
+      BETTER_AUTH_TRUSTED_ORIGINS: WIDGET_ORIGIN,
+    });
     app = createApp({ databaseUrl: TEST_DATABASE_URL });
     await app.db.execute(
       sql.raw(`
-        drop table if exists votes, posts, boards cascade;
+        drop table if exists ${ALL_TABLES} cascade;
         drop type if exists post_status;
         drop schema if exists drizzle cascade;
       `)
@@ -52,20 +77,21 @@ describe.skipIf(!TEST_DATABASE_URL)("feedback board", () => {
   });
 
   beforeEach(async () => {
-    await app.db.execute(sql.raw("truncate votes, posts, boards cascade"));
+    await app.db.execute(sql.raw(`truncate ${ALL_TABLES} cascade`));
     await seedDemoBoard(app.db);
   });
 
   afterAll(async () => {
     await app.db.execute(
       sql.raw(`
-        drop table if exists votes, posts, boards cascade;
+        drop table if exists ${ALL_TABLES} cascade;
         drop type if exists post_status;
         drop schema if exists drizzle cascade;
       `)
     );
     await app.stop();
-    delete Bun.env.ALLOWED_ORIGINS;
+    for (const name of ["ALLOWED_ORIGINS", "BETTER_AUTH_TRUSTED_ORIGINS", ...Object.keys(AUTH_ENV)])
+      delete Bun.env[name];
   });
 
   describe("GET /boards/:slug", () => {
@@ -183,12 +209,19 @@ describe.skipIf(!TEST_DATABASE_URL)("feedback board", () => {
   });
 
   describe("votes", () => {
-    it("adds a vote and increments the count", async () => {
+    it("needs a signed-in user", async () => {
       const { id } = await firstPost("Public API");
 
-      const response = await request("POST", `/posts/${id}/votes`, {
-        voterEmail: "grace@example.com",
-      });
+      const response = await request("POST", `/posts/${id}/votes`);
+
+      expect(response.status).toBe(401);
+    });
+
+    it("adds a vote and increments the count", async () => {
+      const { id } = await firstPost("Public API");
+      const grace = await signedIn("grace@example.com");
+
+      const response = await request("POST", `/posts/${id}/votes`, undefined, grace);
 
       expect(response.status).toBe(201);
       expect(await response.json()).toEqual({ id, voteCount: 9 });
@@ -196,33 +229,45 @@ describe.skipIf(!TEST_DATABASE_URL)("feedback board", () => {
 
     it("refuses a second vote from the same person with 409", async () => {
       const { id } = await firstPost("Public API");
-      await request("POST", `/posts/${id}/votes`, { voterEmail: "grace@example.com" });
+      const grace = await signedIn("grace@example.com");
+      await request("POST", `/posts/${id}/votes`, undefined, grace);
 
-      const response = await request("POST", `/posts/${id}/votes`, {
-        voterEmail: "grace@example.com",
-      });
+      const response = await request("POST", `/posts/${id}/votes`, undefined, grace);
 
       expect(response.status).toBe(409);
       expect((await firstPost("Public API")).voteCount).toBe(9);
     });
 
+    it("refuses a vote from another site with the user's cookie", async () => {
+      const { id } = await firstPost("Public API");
+      const grace = await signedIn("grace@example.com");
+
+      const response = await app.handle(
+        new Request(`http://feedback.test/posts/${id}/votes`, {
+          method: "POST",
+          headers: { Origin: "https://evil.example", Cookie: grace },
+        })
+      );
+
+      expect(response.status).toBe(403);
+    });
+
     it("returns 404 when voting for an unknown post", async () => {
-      const response = await request("POST", `/posts/${crypto.randomUUID()}/votes`, {
-        voterEmail: "grace@example.com",
-      });
+      const grace = await signedIn("grace@example.com");
+
+      const response = await request("POST", `/posts/${crypto.randomUUID()}/votes`, undefined, grace);
 
       expect(response.status).toBe(404);
     });
 
     it("counts concurrent votes exactly", async () => {
       const { id } = await firstPost("Custom domains");
+      const voters = await Promise.all(
+        Array.from({ length: 50 }, (_, index) => signedIn(`concurrent${index}@example.com`))
+      );
 
       const responses = await Promise.all(
-        Array.from({ length: 50 }, (_, index) =>
-          request("POST", `/posts/${id}/votes`, {
-            voterEmail: `concurrent${index}@example.com`,
-          })
-        )
+        voters.map((cookie) => request("POST", `/posts/${id}/votes`, undefined, cookie))
       );
 
       expect(responses.every((response) => response.status === 201)).toBe(true);
@@ -231,23 +276,20 @@ describe.skipIf(!TEST_DATABASE_URL)("feedback board", () => {
 
     it("removes a vote and decrements the count", async () => {
       const { id } = await firstPost("Public API");
+      const grace = await signedIn("grace@example.com");
+      await request("POST", `/posts/${id}/votes`, undefined, grace);
 
-      const response = await request(
-        "DELETE",
-        `/posts/${id}/votes?voterEmail=user0@example.com`
-      );
+      const response = await request("DELETE", `/posts/${id}/votes`, undefined, grace);
 
       expect(response.status).toBe(204);
-      expect((await firstPost("Public API")).voteCount).toBe(7);
+      expect((await firstPost("Public API")).voteCount).toBe(8);
     });
 
     it("returns 404 when there is no vote to remove", async () => {
       const { id } = await firstPost("Public API");
+      const grace = await signedIn("grace@example.com");
 
-      const response = await request(
-        "DELETE",
-        `/posts/${id}/votes?voterEmail=nobody@example.com`
-      );
+      const response = await request("DELETE", `/posts/${id}/votes`, undefined, grace);
 
       expect(response.status).toBe(404);
     });

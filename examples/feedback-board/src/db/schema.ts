@@ -9,6 +9,9 @@ import {
   timestamp,
   uuid,
 } from "@rouret/lyn/db";
+import { user } from "./auth-schema";
+
+export * from "./auth-schema";
 
 export const POST_STATUSES = [
   "open",
@@ -50,10 +53,12 @@ export const votes = pgTable(
     postId: uuid()
       .notNull()
       .references(() => posts.id, { onDelete: "cascade" }),
-    voterEmail: text().notNull(),
+    voterId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     createdAt: timestamp().notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.postId, table.voterEmail] })]
+  (table) => [primaryKey({ columns: [table.postId, table.voterId] })]
 );
 
 export const boardsRelations = relations(boards, ({ many }) => ({
@@ -67,4 +72,5 @@ export const postsRelations = relations(posts, ({ one, many }) => ({
 
 export const votesRelations = relations(votes, ({ one }) => ({
   post: one(posts, { fields: [votes.postId], references: [posts.id] }),
+  voter: one(user, { fields: [votes.voterId], references: [user.id] }),
 }));

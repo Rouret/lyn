@@ -1,5 +1,5 @@
 import type { Db } from "./app";
-import { boards, posts, votes } from "./db/schema";
+import { boards, posts, user, votes } from "./db/schema";
 
 const IDEAS = [
   { title: "Dark mode", status: "done", voters: 42 },
@@ -11,7 +11,22 @@ const IDEAS = [
   { title: "Blockchain integration", status: "declined", voters: 1 },
 ] as const;
 
+const MOST_VOTERS = Math.max(...IDEAS.map((idea) => idea.voters));
+
+// Demo voters have no password: they can't sign in, they only hold votes.
+const seedVoters = (db: Db) =>
+  db
+    .insert(user)
+    .values(
+      Array.from({ length: MOST_VOTERS }, (_, index) => ({
+        name: `User ${index}`,
+        email: `user${index}@example.com`,
+      }))
+    )
+    .returning({ id: user.id });
+
 export const seedDemoBoard = async (db: Db) => {
+  const voters = await seedVoters(db);
   const [board] = await db
     .insert(boards)
     .values({ slug: "acme", name: "Acme feedback" })
@@ -29,10 +44,7 @@ export const seedDemoBoard = async (db: Db) => {
       })
       .returning();
     await db.insert(votes).values(
-      Array.from({ length: idea.voters }, (_, index) => ({
-        postId: post!.id,
-        voterEmail: `user${index}@example.com`,
-      }))
+      voters.slice(0, idea.voters).map((voter) => ({ postId: post!.id, voterId: voter.id }))
     );
   }
 

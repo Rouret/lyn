@@ -26,12 +26,12 @@ export const registerPostRoutes = (app: App) =>
     )
     .post(
       "/posts/:id/votes",
-      async ({ db, params, body }) => {
+      async ({ db, params, user }) => {
         try {
           return await db.transaction(async (tx) => {
             await tx
               .insert(votes)
-              .values({ postId: params.id, voterEmail: body.voterEmail });
+              .values({ postId: params.id, voterId: user.id });
             const [post] = await tx
               .update(posts)
               .set({ voteCount: sql`${posts.voteCount} + 1` })
@@ -47,16 +47,16 @@ export const registerPostRoutes = (app: App) =>
           throw error;
         }
       },
-      { params: postParams, body: z.object({ voterEmail: z.email() }) }
+      { params: postParams, auth: true }
     )
     .delete(
       "/posts/:id/votes",
-      async ({ db, params, query }) => {
+      async ({ db, params, user }) => {
         const removed = await db.transaction(async (tx) => {
           const deleted = await tx
             .delete(votes)
             .where(
-              and(eq(votes.postId, params.id), eq(votes.voterEmail, query.voterEmail))
+              and(eq(votes.postId, params.id), eq(votes.voterId, user.id))
             )
             .returning();
           if (deleted.length === 0) return false;
@@ -68,5 +68,5 @@ export const registerPostRoutes = (app: App) =>
         });
         if (!removed) throw httpError(404, "VOTE_NOT_FOUND", "No vote to remove");
       },
-      { params: postParams, query: z.object({ voterEmail: z.string().email() }) }
+      { params: postParams, auth: true }
     );
