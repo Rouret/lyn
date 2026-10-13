@@ -1,22 +1,28 @@
 import z from "zod";
 
-type EnvType = "string" | "number" | "boolean";
+type EnvType = "string" | "number" | "boolean" | "url";
 
 type EnvVariable = {
   name: string;
   type: EnvType;
+  /** Fewest characters accepted, for secrets. */
+  minLength?: number;
+  /** Missing is allowed; the value is then `undefined`. */
+  optional?: boolean;
 };
 
 export type EnvConfig = Record<string, EnvVariable>;
 
-type EnvValue<TType extends EnvType> = TType extends "number"
-  ? number
-  : TType extends "boolean"
-    ? boolean
-    : string;
+type EnvValue<TVariable extends EnvVariable> =
+  | (TVariable["type"] extends "number"
+      ? number
+      : TVariable["type"] extends "boolean"
+        ? boolean
+        : string)
+  | (TVariable["optional"] extends true ? undefined : never);
 
 type InferEnv<TConfig extends EnvConfig> = {
-  [Key in keyof TConfig]: EnvValue<TConfig[Key]["type"]>;
+  [Key in keyof TConfig]: EnvValue<TConfig[Key]>;
 };
 
 const isBlank = (value: string | undefined) =>
@@ -32,6 +38,7 @@ const ENV_PARSERS: Record<EnvType, { schema: z.ZodType; expected: string }> = {
   string: { schema: z.string(), expected: "a string" },
   number: { schema: zNumberFromEnv, expected: "a number" },
   boolean: { schema: zBooleanFromEnv, expected: "true, false, 1 or 0" },
+  url: { schema: z.url({ protocol: /^https?$/ }), expected: "an http(s) URL" },
 };
 
 export class LynEnvError extends Error {
@@ -57,10 +64,14 @@ const readEnv = (config: EnvConfig) => {
   const env: Record<string, unknown> = {};
   const problems: string[] = [];
 
-  for (const [key, { name, type }] of Object.entries(config)) {
+  for (const [key, { name, type, minLength, optional }] of Object.entries(config)) {
     const rawValue = Bun.env[name];
     if (isBlank(rawValue)) {
-      problems.push(`${name}: missing`);
+      if (!optional) problems.push(`${name}: missing`);
+      continue;
+    }
+    if (minLength !== undefined && rawValue!.length < minLength) {
+      problems.push(`${name}: expected at least ${minLength} characters`);
       continue;
     }
 

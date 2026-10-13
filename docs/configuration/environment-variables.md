@@ -23,9 +23,20 @@ const app = new Lyn({
 | `"string"` | any non-blank value | `string` |
 | `"number"` | a number, spaces around it ignored (`" 42 "`, `-1.5`) | `number` |
 | `"boolean"` | exactly `true`, `false`, `1` or `0` | `boolean` |
+| `"url"` | an `http` or `https` URL | `string` |
 
-Every declared variable is required. A blank value (`PORT=`) counts as
+Every declared variable is required, unless you add `optional: true`: it
+is then `undefined` when missing. A blank value (`PORT=`) counts as
 missing, so it can't silently become `0` or `""`.
+
+`minLength` refuses shorter values, for secrets:
+
+```ts
+env: {
+  sessionKey: { name: "SESSION_KEY", type: "string", minLength: 32 },
+  sentryDsn:  { name: "SENTRY_DSN",  type: "url", optional: true },
+}
+```
 
 `NODE_ENV` is always required, in addition to your own variables.
 
@@ -73,5 +84,5 @@ try {
 ```
 
 ::: info Not supported yet
-- Optional variables and default values.
+- Default values.
 :::

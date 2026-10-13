@@ -110,3 +110,38 @@ describe("parseEnv", () => {
     });
   });
 });
+
+describe("parseEnv constraints", () => {
+  it.each([
+    ["https://api.example.com", true],
+    ["http://localhost:3000", true],
+    ["ftp://example.com", false],
+    ["not a url", false],
+  ] as const)("checks %s as a URL", (rawValue, valid) => {
+    withEnv({ LYN_TEST_VALUE: rawValue }, () => {
+      const parse = () =>
+        parseEnv({ value: { name: "LYN_TEST_VALUE", type: "url" } });
+      if (valid) expect(parse()).toEqual({ value: rawValue });
+      else expect(parse).toThrow("  - LYN_TEST_VALUE: expected an http(s) URL");
+    });
+  });
+
+  it("refuses a value shorter than minLength without printing it", () => {
+    withEnv({ LYN_TEST_VALUE: "short-secret" }, () => {
+      const parse = () =>
+        parseEnv({ value: { name: "LYN_TEST_VALUE", type: "string", minLength: 32 } });
+      expect(parse).toThrow("  - LYN_TEST_VALUE: expected at least 32 characters");
+      expect(parse).toThrow(
+        expect.objectContaining({ message: expect.not.stringContaining("short-secret") })
+      );
+    });
+  });
+
+  it("leaves a missing optional variable undefined", () => {
+    withEnv({ LYN_TEST_VALUE: undefined }, () => {
+      expect(
+        parseEnv({ value: { name: "LYN_TEST_VALUE", type: "string", optional: true } })
+      ).toEqual({});
+    });
+  });
+});
