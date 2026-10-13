@@ -19,6 +19,8 @@ import { readJsonBody } from "#lyn/body";
 import { parseParams } from "#lyn/params";
 import { parseQuery } from "#lyn/query";
 import type { RouteMatch } from "#lyn/router";
+import type { ClientInfo } from "#lyn/features/feature";
+import type { Authenticate } from "#lyn/features/auth";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
 import type { ZodSafeParseResult } from "zod";
 
@@ -39,7 +41,9 @@ type RequestDispatch = {
   log: RequestLogger;
   requestId: string;
   appContext: Record<string, unknown>;
-  mapError: (error: unknown) => LynError | undefined;
+  authenticate: Authenticate | undefined;
+  client: ClientInfo;
+  mapError: (error: unknown) => LynError | Response | undefined;
   maxBodyBytes: number;
   requestTimeoutMs: number;
 };
@@ -51,6 +55,8 @@ export const handleRouteMatch = ({
   log,
   requestId,
   appContext,
+  authenticate,
+  client,
   mapError,
   maxBodyBytes,
   requestTimeoutMs,
@@ -61,6 +67,8 @@ export const handleRouteMatch = ({
         log,
         requestId,
         appContext,
+        authenticate,
+        client,
         mapError,
         maxBodyBytes,
         requestTimeoutMs,
@@ -92,6 +100,8 @@ const handleRequestLifecycle = (
     log,
     requestId,
     appContext,
+    authenticate,
+    client,
     mapError,
     maxBodyBytes,
     requestTimeoutMs,
@@ -104,14 +114,17 @@ const handleRequestLifecycle = (
   const failWith = (error: unknown) =>
     handleLifecycleError(error, { log, mapError, requestId });
 
+  const guard = route.validation?.auth;
+  const runRequest = (context: Record<string, unknown>) =>
+    handleRequest(request, params, route, { set, abort, appContext: context, client }, maxBodyBytes);
+
   try {
-    const pendingBody = handleRequest(
-      request,
-      params,
-      route,
-      { set, abort, appContext },
-      maxBodyBytes
-    );
+    const pendingBody =
+      guard === undefined || !authenticate
+        ? runRequest(appContext)
+        : authenticate(request, guard, set).then((session) =>
+            runRequest({ ...appContext, ...session })
+          );
     if (!isPromiseLike(pendingBody)) return respond(pendingBody);
 
     return withTimeout(pendingBody, requestTimeoutMs, abort)
@@ -146,6 +159,10 @@ const handleLifecycleError = (
 ): Response => {
   if (isLynError(error)) return handleError(error, requestId);
   const mappedError = mapError(error);
+  if (mappedError instanceof Response) {
+    log.info({ status: mappedError.status }, "Handler error mapped to a response");
+    return passResponse(mappedError, undefined, requestId);
+  }
   if (mappedError) {
     log.warn(errorForLog(error), `Handler error mapped to ${mappedError.code}`);
     return handleError(mappedError, requestId);
@@ -194,12 +211,33 @@ const responseHeaders = (
   return addRequestHeaders(handlerHeaders, requestId);
 };
 
+const SET_COOKIE_HEADER = "set-cookie";
+
+// The returned Response may have immutable headers (Response.redirect, fetch), so it is rebuilt.
+const passResponse = (
+  response: Response,
+  handlerHeaders: Headers | undefined,
+  requestId: string
+): Response => {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of handlerHeaders ?? []) {
+    if (name === SET_COOKIE_HEADER) headers.append(name, value);
+    else if (!headers.has(name)) headers.set(name, value);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: addRequestHeaders(headers, requestId),
+  });
+};
+
 const handleResponse = (
   body: RouteHandlerBodyResponse,
   handlerHeaders: Headers | undefined,
   status: number,
   requestId: string
 ): Response => {
+  if (body instanceof Response) return passResponse(body, handlerHeaders, requestId);
   const init = {
     status,
     headers: responseHeaders(handlerHeaders, defaultContentType(body), requestId),
@@ -269,6 +307,7 @@ type HandlerInput = {
   set: SetDefinition;
   abort: RequestAbort;
   appContext: Record<string, unknown>;
+  client: ClientInfo;
 };
 
 type ValidatedInput = { body?: unknown; params?: unknown; query?: unknown };
@@ -294,7 +333,7 @@ const runHandler = (
   request: Request,
   params: Record<string, string>,
   { handler, validation }: AnyRoute,
-  { set, abort, appContext }: HandlerInput,
+  { set, abort, appContext, client }: HandlerInput,
   validatedInput: ValidatedInput
 ): RouteHandlerBodyResponse => {
   if (validation?.params) {
@@ -316,6 +355,9 @@ const runHandler = (
     set,
     get signal() {
       return abort.signal;
+    },
+    get ip() {
+      return client.ip;
     },
     ...validatedInput,
   });

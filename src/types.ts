@@ -1,6 +1,8 @@
+import type { ClientIpConfig } from "#lyn/client-ip";
 import type { EnvConfig, LynEnv } from "#lyn/env";
 import type { CorsConfig } from "#lyn/features/cors";
 import type { DatabaseConfig, DatabaseSchema } from "#lyn/features/database";
+import type { AuthGuard, LynAuthDefinition } from "#lyn/features/auth";
 import type { RateLimitConfig } from "#lyn/features/rate-limit";
 
 import z, { ZodType } from "zod";
@@ -20,7 +22,8 @@ export type LynSupportedMethods = keyof typeof LYN_SUPPORTED_METHODS;
 
 export type LynConfig<
   TEnvConfig extends EnvConfig = {},
-  TSchema extends DatabaseSchema | undefined = undefined
+  TSchema extends DatabaseSchema | undefined = undefined,
+  TAuth extends LynAuthDefinition<any> | undefined = undefined
 > = {
   /**
    * Environment variables to load and check at startup, in addition to
@@ -45,6 +48,16 @@ export type LynConfig<
    * new Lyn({ database: { schema } }) // reads DATABASE_URL
    */
   database?: DatabaseConfig<TSchema, LynEnv<TEnvConfig>>;
+  /**
+   * Sign-up, sign-in and sessions through better-auth, on the database.
+   * Needs `database`. Routes opt in with `{ auth: true }` or
+   * `{ auth: "optional" }`; `ctx.auth` and `app.auth` are the better-auth
+   * instance.
+   * @example
+   * import { defineAuth } from "@rouret/lyn/auth";
+   * new Lyn({ database: { schema }, auth: defineAuth({ emailAndPassword: true }) })
+   */
+  auth?: TAuth;
   /**
    * Limits how many requests each client may send per window, in memory
    * and per process. Over the limit: `429 TOO_MANY_REQUESTS`. Disabled when
@@ -89,6 +102,15 @@ export type LynConfig<
      * @default 30000
      */
     requestTimeoutMs?: number;
+    /**
+     * Where the client IP comes from (`ctx.ip`, the rate limit key). Behind
+     * a proxy, the socket IP is the proxy's: name the header it sets, and
+     * for `x-forwarded-for` how many proxies are in front of the app.
+     * @default "socket"
+     * @example
+     * new Lyn({ server: { clientIp: { header: "x-forwarded-for", hops: 1 } } })
+     */
+    clientIp?: ClientIpConfig;
   };
 };
 
@@ -152,16 +174,27 @@ export type Context<
      * to `fetch` or check `signal.aborted` to stop work nobody will receive.
      */
     signal: AbortSignal;
+    /**
+     * Client IP, from `server.clientIp`. `undefined` when `handle()` runs
+     * without `{ ip }`.
+     */
+    ip: string | undefined;
   };
 
 export type Validation<
   TBodySchema extends PotentialAnySchema = undefined,
   TParamsSchema extends ParamsSchema = undefined,
-  TQuerySchema extends QuerySchema = undefined
+  TQuerySchema extends QuerySchema = undefined,
+  TGuard extends AuthGuard | undefined = undefined
 > = {
   body?: TBodySchema;
   params?: TParamsSchema;
   query?: TQuerySchema;
+  /**
+   * `true`: `401` without a session, `ctx.user` and `ctx.session` are set.
+   * `"optional"`: they are `null` without a session.
+   */
+  auth?: TGuard;
 };
 export type RouteHandlerBodyResponse = string | object | null | void;
 export type RouteHandler<
@@ -182,6 +215,6 @@ export type Route<
 > = {
   path: RoutePath;
   handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, TAppContext>;
-  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema>;
+  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined>;
   method: LynSupportedMethods;
 };

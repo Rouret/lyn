@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, it } from "bun:test";
-import { mkdtemp, readdir, rm, symlink, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, readdir, rm, symlink, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SQL } from "bun";
@@ -144,30 +144,26 @@ describe("lyn db generate", () => {
     );
   });
 
-  it("does not run a drizzle-kit installed above the project", async () => {
-    const parent = await createProject({});
-    const project = await mkdtemp(join(parent, "app-"));
-    projects.push(project);
-    await mkdir(join(project, "src/db"), { recursive: true });
-    await writeFile(join(project, "src/db/schema.ts"), await SCHEMA_SOURCE.text());
+  it(
+    "runs Lyn's own drizzle-kit when the project has none",
+    async () => {
+      const project = await createProject(
+        { "src/db/schema.ts": SCHEMA_SOURCE },
+        { withNodeModules: false }
+      );
+      await mkdir(join(project, "node_modules"));
+      await symlink(
+        join(REPO_ROOT, "node_modules/drizzle-orm"),
+        join(project, "node_modules/drizzle-orm")
+      );
 
-    const { stderr, exitCode } = await runCli(project, ["db", "generate"]);
+      const { exitCode } = await runCli(project, ["db", "generate"]);
 
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain("drizzle-kit is not installed: run `bun add -d drizzle-kit`");
-  });
-
-  it("explains how to install drizzle-kit when it is missing", async () => {
-    const project = await createProject(
-      { "src/db/schema.ts": SCHEMA_SOURCE },
-      { withNodeModules: false }
-    );
-
-    const { stderr, exitCode } = await runCli(project, ["db", "generate"]);
-
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain("drizzle-kit is not installed: run `bun add -d drizzle-kit`");
-  });
+      expect(exitCode).toBe(0);
+      expect(await sqlFilesIn(join(project, "drizzle"))).toHaveLength(1);
+    },
+    DRIZZLE_KIT_TIMEOUT_MS
+  );
 });
 
 describe("lyn db migrate and studio", () => {
@@ -224,4 +220,60 @@ describe.skipIf(!TEST_DATABASE_URL)("lyn db migrate (Postgres)", () => {
     },
     DRIZZLE_KIT_TIMEOUT_MS
   );
+});
+
+describe("lyn auth generate", () => {
+  const AUTH_MODULE = JSON.stringify(join(REPO_ROOT, "src/auth.ts"));
+
+  it("writes the auth tables to src/db/auth-schema.ts", async () => {
+    const project = await createProject({
+      "src/auth.ts": `import { defineAuth } from ${AUTH_MODULE};
+export const authConfig = defineAuth({ emailAndPassword: true });`,
+    });
+
+    const { stdout, exitCode } = await runCli(project, ["auth", "generate"]);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain('export * from "./auth-schema"');
+    const schema = await Bun.file(join(project, "src/db/auth-schema.ts")).text();
+    expect(schema).toContain('from "@rouret/lyn/db"');
+    expect(schema).toContain('export const user = pgTable("user"');
+    expect(schema).toContain('userId: uuid().notNull().references(() => user.id, { onDelete: "cascade" })');
+  });
+
+  it("names a field whose default it cannot write", async () => {
+    const project = await createProject({
+      "src/auth.ts": `import { defineAuth } from ${AUTH_MODULE};
+export default defineAuth({
+  emailAndPassword: true,
+  user: { additionalFields: { code: { type: "string", defaultValue: () => "x" } } },
+});`,
+    });
+
+    const { stderr, exitCode } = await runCli(project, ["auth", "generate"]);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("user.code: cannot write the default function of this field");
+  });
+
+  it("explains that src/auth.ts must not import the app", async () => {
+    const project = await createProject({
+      "src/auth.ts": `throw new Error("DATABASE_URL: missing");`,
+    });
+
+    const { stderr, exitCode } = await runCli(project, ["auth", "generate"]);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("Cannot import src/auth.ts: DATABASE_URL: missing");
+    expect(stderr).toContain("it must not import the app");
+  });
+
+  it("explains where the auth config is expected", async () => {
+    const project = await createProject({});
+
+    const { stderr, exitCode } = await runCli(project, ["auth", "generate"]);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("No auth config at src/auth.ts");
+  });
 });

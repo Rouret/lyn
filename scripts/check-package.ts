@@ -14,7 +14,6 @@ const consumerFiles = (tarball: string): Record<string, string> => ({
     dependencies: { "@rouret/lyn": `file:${tarball}` },
     devDependencies: {
       "@types/bun": devDependencies["@types/bun"],
-      "drizzle-kit": devDependencies["drizzle-kit"],
       typescript: devDependencies.typescript,
     },
   }),
@@ -42,6 +41,25 @@ export const notes = pgTable("notes", {
   title: text().notNull(),
   meta: jsonb(),
 });
+`,
+  "src/auth.ts": `import { defineAuth } from "@rouret/lyn/auth";
+
+export const authConfig = defineAuth({ emailAndPassword: true });
+`,
+  "src/auth-app.ts": `import { Lyn } from "@rouret/lyn";
+import { authConfig } from "./auth";
+import * as schema from "./db/schema";
+import * as authSchema from "./db/auth-schema";
+
+export const authApp = () =>
+  new Lyn({
+    start: { hideLynLogo: true },
+    database: { schema: { ...schema, ...authSchema }, url: "postgres://consumer@127.0.0.1:1/never-connected" },
+    auth: authConfig,
+  })
+    .get("/me", ({ user }) => user.email, { auth: true })
+    // @ts-expect-error fails only if the auth types resolved: user may be null
+    .get("/feed", ({ user }) => user.email, { auth: "optional" });
 `,
   "src/app.ts": `import { Lyn, z } from "@rouret/lyn";
 import * as schema from "./db/schema";
@@ -85,6 +103,22 @@ console.log("handle() and the shared drizzle-orm instance work");
 
 const step = (title: string) => console.log(`\n▶ ${title}`);
 
+const RELATIVE_IMPORT = /from "(\.\/[^"]+)"/g;
+
+// better-auth adds ~50 ms to startup: only @rouret/lyn/auth may load it.
+const assertMainEntryLoadsNoBetterAuth = async (distDir: string) => {
+  const seen = new Set<string>();
+  const visit = async (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const code = await Bun.file(`${distDir}/${file}`).text();
+    if (/from "better-auth/.test(code))
+      throw new Error(`@rouret/lyn loads better-auth through dist/${file}`);
+    for (const [, path] of code.matchAll(RELATIVE_IMPORT)) await visit(path!.slice(2));
+  };
+  await visit("index.js");
+};
+
 const packTarball = async () => {
   await $`bun pm pack --destination ${WORK_DIR}`;
   for await (const file of new Glob("*.tgz").scan({ cwd: WORK_DIR, absolute: true }))
@@ -107,6 +141,12 @@ try {
     await Bun.write(`${CONSUMER_DIR}/${path}`, content);
   await $`bun install`.cwd(CONSUMER_DIR);
 
+  step("lyn auth generate (consumer without better-auth or drizzle-kit of its own)");
+  await $`bun x lyn auth generate`.cwd(CONSUMER_DIR);
+
+  step("@rouret/lyn does not load better-auth");
+  await assertMainEntryLoadsNoBetterAuth(`${CONSUMER_DIR}/node_modules/@rouret/lyn/dist`);
+
   step("Type-check the consumer");
   await $`bun x tsc --noEmit`.cwd(CONSUMER_DIR);
 
@@ -116,7 +156,7 @@ try {
   step("lyn --help");
   await $`bun x lyn --help`.cwd(CONSUMER_DIR);
 
-  step("lyn db generate (lyn.config.ts + drizzle-kit from the consumer)");
+  step("lyn db generate (lyn.config.ts + Lyn's drizzle-kit)");
   await $`bun x lyn db generate`.cwd(CONSUMER_DIR);
   const migrations = await Array.fromAsync(
     new Glob(`${MIGRATIONS_DIR}/*.sql`).scan(CONSUMER_DIR)

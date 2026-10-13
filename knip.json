@@ -14,12 +14,12 @@
     "gh"
   ],
   "ignoreDependencies": [
-    "pino-pretty",
-    "drizzle-kit"
+    "pino-pretty"
   ],
   "entry": [
     "src/index.ts",
     "src/db.ts",
+    "src/auth.ts",
     "src/config.ts",
     "src/cli/index.ts"
   ]

@@ -13,7 +13,7 @@ const createApp = (rateLimit: LynConfig["rateLimit"], cors?: LynConfig["cors"]) 
 const keyFromHeader = (request: Request) => request.headers.get(CLIENT_HEADER) ?? undefined;
 
 const createOnRequest = (rateLimit: NonNullable<LynConfig["rateLimit"]>) =>
-  rateLimitFeature({ rateLimit })!.create({ app: { nodeEnv: "test" }, own: {} }).onRequest!;
+  rateLimitFeature({ rateLimit })!.create({ app: { nodeEnv: "test" }, own: {}, context: {} }).onRequest!;
 
 const request = () => new Request("http://lyn.test/");
 

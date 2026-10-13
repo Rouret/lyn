@@ -1,14 +1,14 @@
 import { $, Glob } from "bun";
-import { dependencies, peerDependencies } from "../package.json";
+import { dependencies } from "../package.json";
 
 const SOURCE_DIR = "src";
 const OUT_DIR = "dist";
-const ENTRYPOINTS = ["index.ts", "db.ts", "config.ts", "cli/index.ts"].map(
+const ENTRYPOINTS = ["index.ts", "db.ts", "auth.ts", "config.ts", "cli/index.ts"].map(
   (entry) => `${SOURCE_DIR}/${entry}`
 );
 const INTERNAL_SPECIFIER = /(["'])#lyn\/([^"']+)\1/g;
 
-const externalPackages = [...Object.keys(dependencies), ...Object.keys(peerDependencies)];
+const externalPackages = Object.keys(dependencies);
 
 const bundle = async () => {
   const result = await Bun.build({
@@ -16,6 +16,8 @@ const bundle = async () => {
     root: SOURCE_DIR,
     outdir: OUT_DIR,
     target: "bun",
+    // Without shared chunks, each entry would get its own logger and request-id storage.
+    splitting: true,
     external: externalPackages.flatMap((name) => [name, `${name}/*`]),
   });
   if (!result.success) throw new AggregateError(result.logs, "bun build failed");

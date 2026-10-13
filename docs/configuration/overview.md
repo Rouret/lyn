@@ -21,6 +21,7 @@ const app = new Lyn({
 | --- | --- | --- |
 | `env` | Declares the environment variables your app needs, checked and typed at startup | [Environment variables](environment-variables.md) |
 | `database` | Connects Postgres, with a typed `db` in every handler | [Database](../integrations/database.md) |
+| `auth` | Sign-up, sign-in and sessions, from `defineAuth()` | [Authentication](../integrations/auth.md) |
 
 ## Security
 
@@ -37,11 +38,12 @@ const app = new Lyn({
 | `server.allowedHosts` | `127.0.0.1`, `localhost`, `::1` | [Who can reach it](../essentials/server.md#who-can-reach-it) |
 | `server.maxBodyBytes` | `1048576` (1 MiB) | [Limits](../essentials/server.md#limits) |
 | `server.requestTimeoutMs` | `30000` (30 seconds) | [Limits](../essentials/server.md#limits) |
+| `server.clientIp` | `"socket"`, the connection address | [Client IP](../essentials/server.md#client-ip) |
 | `start.hideLynLogo` | `false` | [Starting](../essentials/server.md#starting) |
 
 ## Outside the constructor
 
 - **Logging** is configured with the `NODE_ENV` and `LOG_LEVEL` environment
   variables. See [Logging](logging.md).
-- **`lyn.config.ts`** only tells the `lyn db` commands where your schema
-  and migrations are. See [Migrations](../integrations/migrations.md#other-paths).
+- **`lyn.config.ts`** only tells the `lyn` commands where your schema,
+  migrations and auth config are. See [Migrations](../integrations/migrations.md#other-paths).

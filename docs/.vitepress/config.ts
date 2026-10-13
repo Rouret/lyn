@@ -2,7 +2,7 @@ import { defineConfig } from "vitepress";
 
 export default defineConfig({
   title: "Lyn",
-  description: "A lightweight, type-safe backend framework for Bun",
+  description: "The batteries-included backend for Bun: routes, Postgres and auth in one install",
   base: "/lyn/",
   cleanUrls: true,
   lastUpdated: true,
@@ -53,6 +53,7 @@ export default defineConfig({
         items: [
           { text: "Database", link: "/integrations/database" },
           { text: "Migrations", link: "/integrations/migrations" },
+          { text: "Authentication", link: "/integrations/auth" },
         ],
       },
       {

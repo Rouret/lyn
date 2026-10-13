@@ -1,7 +1,7 @@
 {
   "name": "@rouret/lyn",
   "version": "1.0.2",
-  "description": "Type-safe APIs on Bun, without the setup.",
+  "description": "The batteries-included backend for Bun: routes, Postgres and auth in one install.",
   "type": "module",
   "exports": {
     ".": {
@@ -11,6 +11,10 @@
     "./db": {
       "types": "./dist/db.d.ts",
       "default": "./dist/db.js"
+    },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "default": "./dist/auth.js"
     },
     "./config": {
       "types": "./dist/config.d.ts",
@@ -46,7 +50,11 @@
     "lyn",
     "framework",
     "backend",
-    "typescript"
+    "typescript",
+    "batteries-included",
+    "all-in-one",
+    "auth",
+    "postgres"
   ],
   "license": "MIT",
   "scripts": {
@@ -69,25 +77,18 @@
     "@types/bun": "latest",
     "@types/node": "^25.0.3",
     "@types/pg": "^8.16.0",
-    "drizzle-kit": "^0.31.11",
     "knip": "^5.79.0",
     "publint": "^0.3.25",
     "typescript": "^5.9.3",
     "vitepress": "^1.6.4"
   },
-  "peerDependencies": {
-    "drizzle-kit": "^0.31.11"
-  },
-  "peerDependenciesMeta": {
-    "drizzle-kit": {
-      "optional": true
-    }
-  },
   "dependencies": {
+    "better-auth": "~1.7.7",
+    "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.16.3",
     "pino": "^10.1.0",
     "pino-pretty": "^13.2.0",
-    "zod": "^4.3.4"
+    "zod": "^4.5.4"
   }
 }

@@ -15,10 +15,13 @@ A handler receives one context object and returns the response body.
 | `request` | the standard `Request` | always |
 | `set` | `{ status: number; headers: Headers }` | always |
 | `signal` | an `AbortSignal`, aborted on [timeout](#timeouts-and-cancellation) or when the client disconnects | always |
+| `ip` | the client IP, from [`server.clientIp`](server.md#client-ip) | always, `undefined` with `handle()` and no `ip` |
 | `body` | inferred from the body schema | when a [body schema](validation.md#body) is given |
 | `params` | inferred from the params schema | when a [params schema](validation.md#params) is given |
 | `query` | inferred from the query schema | when a [query schema](validation.md#query) is given |
 | `db` | your typed Drizzle instance | when a [database](../integrations/database.md) is configured |
+| `auth` | the better-auth instance | when [auth](../integrations/auth.md) is configured |
+| `user`, `session` | the signed-in user and session | on routes with [`auth`](../integrations/auth.md#protecting-routes) |
 
 `body`, `params` and `query` don't exist without a schema: TypeScript
 won't let you use them. To read raw data instead, use `request`:
@@ -48,6 +51,7 @@ What the handler returns becomes the response body:
 | a `string` | the string | `text/plain; charset=utf-8` |
 | an object, an array or `null` | JSON | `application/json` |
 | nothing | empty | none |
+| a `Response` | sent as is | its own |
 
 ```ts
 .get("/text", () => "Hello")                // text/plain
@@ -57,9 +61,13 @@ What the handler returns becomes the response body:
 })
 ```
 
-::: warning
-Returning a `Response` object is not supported: it would be sent as JSON.
-:::
+A returned `Response` keeps its status, body and headers. Lyn adds
+`X-Request-Id`, `nosniff`, and the headers of `set.headers` it doesn't
+already have; `Set-Cookie` values are added to its own:
+
+```ts
+.get("/old", () => Response.redirect("https://example.com/new", 301))
+```
 
 What you return is sent as is. Return a DTO built for the client, not a
 database row: see
@@ -123,5 +131,5 @@ Postgres also cancels any query that runs longer than the request
 timeout.
 
 ::: info Not supported yet
-- Streaming, files or a custom `Response`.
+- Streaming and files, other than through a `Response` you build.
 :::

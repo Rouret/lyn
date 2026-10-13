@@ -14,7 +14,8 @@ packages that into a Docker image and runs it from CI.
 | `DATABASE_URL` from a secret | Never in the image or the repository |
 | Migrations applied before the new version starts | See [Migrations](#migrations) |
 | Pool size × instances below Postgres' `max_connections` | See [Connection pool](../integrations/database.md#connection-pool) |
-| Rate limit keyed on your proxy's header | See [Identifying clients](../configuration/rate-limiting.md#identifying-clients) |
+| `server.clientIp` set for your proxy | See [Client IP](../essentials/server.md#client-ip) |
+| With auth: `BETTER_AUTH_SECRET` and an `https` `BETTER_AUTH_URL` from secrets, `email.send` set | See [Authentication](../integrations/auth.md#production) |
 | The best practices checklist is done | See [Before you ship](best-practices.md#before-you-ship) |
 
 ## The entry point
@@ -69,8 +70,9 @@ CMD ["bun", "run", "src/index.ts"]
 
 - The first stage installs the dependencies only, so Docker reuses that
   layer until `package.json` or `bun.lock` changes.
-- `--production` skips the dev dependencies: `drizzle-kit` and your test
-  tools stay out of the image. Applying migrations doesn't need them.
+- `--production` skips the dev dependencies: your test tools stay out of
+  the image. Lyn's own tools, such as `drizzle-kit`, are regular
+  dependencies and stay in.
 - `drizzle/` holds your migrations. Copy `lyn.config.ts` too if you
   [use one](../integrations/migrations.md#other-paths).
 - `USER bun` runs the app without root.

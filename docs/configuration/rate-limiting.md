@@ -39,18 +39,18 @@ By default, a client is the IP address of the connection. Every request
 counts, unknown routes included.
 
 Behind a reverse proxy or a load balancer, every connection comes from the
-proxy, so all your users share one budget. Read the client IP from the
-header your proxy sets instead:
+proxy, so all your users share one budget. Tell Lyn where the client IP
+is with [`server.clientIp`](../essentials/server.md#client-ip):
 
 ```ts
-rateLimit: {
-  max: 100,
-  key: (request) => request.headers.get("X-Real-IP") ?? undefined,
-}
+new Lyn({
+  server: { clientIp: { header: "x-forwarded-for", hops: 1 } },
+  rateLimit: { max: 100 },
+});
 ```
 
 ::: warning Only trust a header your proxy sets
-A client can send `X-Real-IP` or `X-Forwarded-For` itself. Read it only
+A client can send `X-Real-IP` or `X-Forwarded-For` itself. Name it only
 when your proxy overwrites it, otherwise anyone can pick a new IP on each
 request.
 :::

@@ -3,19 +3,9 @@
 A migration is a SQL file that changes your tables. The `lyn db` commands
 write them from your schema and apply them to the database.
 
-## Setup
-
 Generating migrations uses
-[drizzle-kit](https://orm.drizzle.team/docs/kit-overview), installed once
-as a dev dependency:
-
-```bash
-bun add -d drizzle-kit
-```
-
-Lyn runs the `drizzle-kit` installed in this project's `node_modules`. A
-copy in a parent directory is ignored. Applying migrations doesn't need
-it, so production installs stay light.
+[drizzle-kit](https://orm.drizzle.team/docs/kit-overview), installed with
+Lyn: there is nothing to add.
 
 ## The workflow
 
@@ -50,11 +40,12 @@ on every deploy. See [Production](../guides/production.md#migrations).
 
 ## Commands
 
-| Command | What it does | Needs drizzle-kit |
-| --- | --- | --- |
-| `lyn db generate` | Writes the SQL for your schema changes to `drizzle/` | yes |
-| `lyn db migrate` | Applies the pending migrations to `DATABASE_URL` | no |
-| `lyn db studio` | Opens [Drizzle Studio](https://orm.drizzle.team/drizzle-studio/overview) on `DATABASE_URL` | yes |
+| Command | What it does |
+| --- | --- |
+| `lyn db generate` | Writes the SQL for your schema changes to `drizzle/` |
+| `lyn db migrate` | Applies the pending migrations to `DATABASE_URL` |
+| `lyn db studio` | Opens [Drizzle Studio](https://orm.drizzle.team/drizzle-studio/overview) on `DATABASE_URL` |
+| `lyn auth generate` | Writes the tables your [auth](auth.md#setup) needs to `src/db/auth-schema.ts` |
 
 `migrate` and `studio` read `DATABASE_URL`. Bun loads it from your `.env`
 files.
@@ -75,6 +66,10 @@ export default defineConfig({
   database: {
     schema: "./src/database/schema.ts",
     migrations: "./migrations",
+  },
+  auth: {
+    config: "./src/auth.ts",            // exports authConfig, the default
+    schema: "./src/db/auth-schema.ts",  // written by lyn auth generate, the default
   },
 });
 ```

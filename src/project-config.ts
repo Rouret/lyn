@@ -4,6 +4,8 @@ import { join, relative, resolve } from "node:path";
 const CONFIG_FILE = "lyn.config.ts";
 const DEFAULT_SCHEMA = "src/db/schema.ts";
 const DEFAULT_MIGRATIONS = "drizzle";
+const DEFAULT_AUTH_CONFIG = "src/auth.ts";
+const DEFAULT_AUTH_SCHEMA = "src/db/auth-schema.ts";
 
 export type DatabasePaths = {
   projectRoot: string;
@@ -34,5 +36,20 @@ export const loadDatabasePaths = async (
   };
 };
 
-export const projectRelativePath = ({ projectRoot }: DatabasePaths, path: string) =>
+export type AuthPaths = {
+  projectRoot: string;
+  config: string;
+  schema: string;
+};
+
+export const loadAuthPaths = async (projectRoot: string): Promise<AuthPaths> => {
+  const { auth } = await importConfig(projectRoot);
+  return {
+    projectRoot,
+    config: resolve(projectRoot, auth?.config ?? DEFAULT_AUTH_CONFIG),
+    schema: resolve(projectRoot, auth?.schema ?? DEFAULT_AUTH_SCHEMA),
+  };
+};
+
+export const projectRelativePath = ({ projectRoot }: { projectRoot: string }, path: string) =>
   relative(projectRoot, path) || ".";

@@ -54,6 +54,30 @@ unless it is a wildcard.
 With `"0.0.0.0"`, `app.url` stays a loopback URL, because `0.0.0.0` is
 not an address you can request.
 
+## Client IP
+
+`ctx.ip`, the [rate limit](../configuration/rate-limiting.md) and
+[auth](../integrations/auth.md) need the client IP. By default it is the
+address of the connection. Behind a proxy or a load balancer, that is the
+proxy's: say where the real one is.
+
+```ts
+new Lyn({ server: { clientIp: { header: "x-forwarded-for", hops: 1 } } });
+```
+
+| `server.clientIp` | When |
+| --- | --- |
+| `"socket"` (default) | Clients connect to Bun directly |
+| `{ header: "x-forwarded-for", hops: n }` | `n` proxies in front of the app, each appending to `X-Forwarded-For` (Railway, Render, Nginx: usually `1`) |
+| `{ header: "fly-client-ip" }`, `"cf-connecting-ip"`, `"x-real-ip"`… | A proxy that sets a single-value header |
+
+With `hops`, Lyn reads the `n`-th address from the right: the left part
+of the header comes from the client and can be forged. Name a header only
+if your proxy sets it, or anyone can choose their IP. When the header is
+missing, the connection address is used.
+
+With auth, `server.clientIp` is required outside development.
+
 ## Limits
 
 Every request gets two limits:
@@ -88,8 +112,9 @@ the exit to you.
 
 ## Without a server
 
-`app.handle(request)` runs a standard `Request` through the app and
-returns the `Response`, without opening a port. The server calls it for
+`app.handle(request, { ip? })` runs a standard `Request` through the app
+and returns the `Response`, without opening a port. `ip` stands for the
+client IP the server would resolve. The server calls it for
 every request, so the behaviour is identical. It is how you
 [test](../guides/testing.md) an app.
 

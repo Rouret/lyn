@@ -119,6 +119,16 @@ expect(() => new Lyn({ env: { apiKey: { name: "API_KEY", type: "string" } } }))
   .toThrow(LynEnvError);
 ```
 
+## Client IP
+
+`handle()` has no client IP. Pass one when the behaviour depends on it,
+such as the [rate limit](../configuration/rate-limiting.md) or
+[auth](../integrations/auth.md#testing):
+
+```ts
+await app.handle(new Request("http://localhost/"), { ip: "203.0.113.1" });
+```
+
 ## Over real HTTP
 
 To test the real server, call `listen()` without a port to get a free one:

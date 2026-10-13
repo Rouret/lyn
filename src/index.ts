@@ -14,9 +14,22 @@ import {
   type DatabaseOf,
   type DatabaseSchema,
 } from "#lyn/features/database";
+import {
+  authFeature,
+  isUnderPrefix,
+  LynAuthError,
+  NO_AUTH_MESSAGE,
+  type AuthContext,
+  type AuthOf,
+  type Authenticate,
+  type GuardContext,
+  type GuardOf,
+  type LynAuthDefinition,
+} from "#lyn/features/auth";
 import type { ClientInfo, Feature } from "#lyn/features/feature";
 import { rateLimitFeature } from "#lyn/features/rate-limit";
 import { resolveMaxBodyBytes } from "#lyn/body";
+import { createClientIpResolver, type ClientIpResolver } from "#lyn/client-ip";
 import { isRequestHostAllowed, resolveAllowedHosts } from "#lyn/host";
 import { internalLogger, logger } from "#lyn/logger";
 import {
@@ -58,7 +71,7 @@ const DEFAULT_LYN_CONFIG: Pick<LynConfig, "start"> = {
   },
 };
 
-const BUILT_IN_FEATURES = [databaseFeature, corsFeature, rateLimitFeature];
+const BUILT_IN_FEATURES = [databaseFeature, authFeature, corsFeature, rateLimitFeature];
 
 const ANY_FREE_PORT = 0;
 const LOOPBACK_HOST = "127.0.0.1";
@@ -75,24 +88,36 @@ type ServerStatus = "stopped" | "starting" | "running";
 
 const isDefined = <T>(value: T | undefined): value is T => value !== undefined;
 
+type AppContext<TSchema, TAuth, TGuard> = DatabaseContext<TSchema> &
+  AuthContext<TAuth> &
+  GuardContext<TAuth, TGuard>;
+
+type AuthNeedsDatabase<TAuth> = [TAuth] extends [undefined] ? {} : { database: object };
+
 class Lyn<
   TEnvConfig extends EnvConfig = {},
-  TSchema extends DatabaseSchema | undefined = undefined
+  TSchema extends DatabaseSchema | undefined = undefined,
+  TAuth extends LynAuthDefinition<any> | undefined = undefined
 > {
   private router = createRouter();
   private server: Server<unknown> | null = null;
   private baseUrl: string | null = null;
   private status: ServerStatus = "stopped";
-  private config: LynConfig<TEnvConfig, TSchema>;
+  private config: LynConfig<TEnvConfig, TSchema, TAuth>;
   private readonly features: Feature[];
+  private readonly reservedPrefixes: string[];
+  private readonly authenticate: Authenticate | undefined;
   private readonly hasRequestGuards: boolean;
   private readonly appContext: Record<string, unknown>;
   private readonly allowedHosts: ReadonlySet<string>;
   private readonly maxBodyBytes: number;
   private readonly requestTimeoutMs: number;
+  private readonly resolveClientIp: ClientIpResolver;
   public readonly env: LynEnv<TEnvConfig>;
 
-  constructor(config: LynConfig<TEnvConfig, TSchema> = {}) {
+  constructor(
+    config: LynConfig<TEnvConfig, TSchema, TAuth> & AuthNeedsDatabase<TAuth> = {} as never
+  ) {
     // TODO: create a lyn.config.ts file to store the config
     const featureSetups = BUILT_IN_FEATURES.map((defineFeature) =>
       defineFeature(config)
@@ -113,17 +138,25 @@ class Lyn<
     );
     this.maxBodyBytes = resolveMaxBodyBytes(this.config.server?.maxBodyBytes);
     this.requestTimeoutMs = resolveRequestTimeoutMs(this.config.server?.requestTimeoutMs);
+    this.resolveClientIp = createClientIpResolver(this.config.server?.clientIp);
 
     internalLogger.info("All environment variables are valid");
 
-    this.features = featureSetups.map((setup, index) =>
-      setup.create({ app: this.env, own: featureEnvs[index] ?? {} })
-    );
+    this.appContext = {};
+    this.features = featureSetups.map((setup, index) => {
+      const feature = setup.create({
+        app: this.env,
+        own: featureEnvs[index] ?? {},
+        context: this.appContext,
+      });
+      Object.assign(this.appContext, feature.context);
+      return feature;
+    });
     this.hasRequestGuards = this.features.some((feature) => feature.onRequest);
-    this.appContext = Object.assign(
-      {},
-      ...this.features.map((feature) => feature.context)
-    );
+    this.authenticate = this.features.find((feature) => feature.authenticate)?.authenticate;
+    this.reservedPrefixes = this.features.flatMap((feature) => feature.reservedPrefixes ?? []);
+    for (const route of this.features.flatMap((feature) => feature.routes ?? []))
+      this.router.add(route);
   }
 
   /**
@@ -135,18 +168,28 @@ class Lyn<
     return this.appContext.db as DatabaseOf<TSchema>;
   }
 
+  /**
+   * The better-auth instance built from `auth`. Same instance as `ctx.auth`
+   * in handlers; `app.auth.api` calls endpoints from scripts and tests.
+   */
+  get auth(): AuthOf<TAuth> {
+    if (!("auth" in this.appContext)) throw new Error(NO_AUTH_MESSAGE);
+    return this.appContext.auth as AuthOf<TAuth>;
+  }
+
   get<
     TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined
+    TQuerySchema extends QuerySchema = undefined,
+    const TGuard extends GuardOf<TAuth> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
       undefined,
       TParamsSchema,
       TQuerySchema,
-      DatabaseContext<TSchema>
+      AppContext<TSchema, TAuth, TGuard>
     >,
-    validation?: Validation<undefined, TParamsSchema, TQuerySchema>
+    validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard>
   ) {
     this.addRoute({ path, handler, validation, method: "GET" });
     return this;
@@ -155,16 +198,17 @@ class Lyn<
   post<
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined
+    TQuerySchema extends QuerySchema = undefined,
+    const TGuard extends GuardOf<TAuth> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
       TBodySchema,
       TParamsSchema,
       TQuerySchema,
-      DatabaseContext<TSchema>
+      AppContext<TSchema, TAuth, TGuard>
     >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema>
+    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard>
   ) {
     this.addRoute({ path, handler, validation, method: "POST" });
     return this;
@@ -173,16 +217,17 @@ class Lyn<
   delete<
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined
+    TQuerySchema extends QuerySchema = undefined,
+    const TGuard extends GuardOf<TAuth> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
       TBodySchema,
       TParamsSchema,
       TQuerySchema,
-      DatabaseContext<TSchema>
+      AppContext<TSchema, TAuth, TGuard>
     >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema>
+    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard>
   ) {
     this.addRoute({ path, handler, validation, method: "DELETE" });
     return this;
@@ -191,22 +236,30 @@ class Lyn<
   put<
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined
+    TQuerySchema extends QuerySchema = undefined,
+    const TGuard extends GuardOf<TAuth> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
       TBodySchema,
       TParamsSchema,
       TQuerySchema,
-      DatabaseContext<TSchema>
+      AppContext<TSchema, TAuth, TGuard>
     >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema>
+    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard>
   ) {
     this.addRoute({ path, handler, validation, method: "PUT" });
     return this;
   }
 
   private addRoute(route: Route<any, any, any, any>) {
+    const reservedBy = this.reservedPrefixes.find((prefix) => isUnderPrefix(route.path, prefix));
+    if (reservedBy)
+      throw new Error(`Route path ${route.path} is reserved: ${reservedBy} belongs to auth`);
+    if (route.validation?.auth !== undefined && !this.authenticate)
+      throw new LynAuthError(
+        `Route ${route.method} ${route.path} declares auth, but no auth is configured: pass auth to new Lyn()`
+      );
     this.router.add(route);
   }
 
@@ -218,8 +271,12 @@ class Lyn<
     return undefined;
   };
 
-  async handle(request: Request): Promise<Response> {
-    return this.dispatch(request, { ip: undefined });
+  /**
+   * Runs a request through the app without a server. `ip` stands for the
+   * client IP that `listen()` would resolve.
+   */
+  async handle(request: Request, client: Partial<ClientInfo> = {}): Promise<Response> {
+    return this.dispatch(request, { ip: client.ip });
   }
 
   private rejectRequest = async (
@@ -256,17 +313,18 @@ class Lyn<
   ): Response | Promise<Response> {
     if (!this.isHostAllowed(request)) return invalidHostResponse(requestId);
     if (!this.hasRequestGuards)
-      return this.runRoute(request, pathname, requestId, requestLogger);
+      return this.runRoute(request, client, pathname, requestId, requestLogger);
 
     return this.rejectRequest(request, client, requestLogger).then((rejection) =>
       rejection
         ? handleError(rejection, requestId)
-        : this.runRoute(request, pathname, requestId, requestLogger)
+        : this.runRoute(request, client, pathname, requestId, requestLogger)
     );
   }
 
   private runRoute(
     request: Request,
+    client: ClientInfo,
     pathname: string,
     requestId: string,
     requestLogger: RequestLogger
@@ -279,6 +337,8 @@ class Lyn<
         log: requestLogger,
         requestId,
         appContext: this.appContext,
+        authenticate: this.authenticate,
+        client,
         mapError: this.mapError,
         maxBodyBytes: this.maxBodyBytes,
         requestTimeoutMs: this.requestTimeoutMs,
@@ -325,11 +385,19 @@ class Lyn<
 
     logRequest(requestLogger, {
       method: request.method,
-      path: pathname,
+      path: this.logPathOf(pathname),
       status: response.status,
       durationMs: performance.now() - startedAt,
     });
     return response;
+  }
+
+  private logPathOf(pathname: string): string {
+    for (const feature of this.features) {
+      const logPath = feature.logPath?.(pathname);
+      if (logPath) return logPath;
+    }
+    return pathname;
   }
 
   async listen(port: number = ANY_FREE_PORT): Promise<this> {
@@ -358,12 +426,14 @@ class Lyn<
       hostname,
       port,
       maxRequestBodySize: this.maxBodyBytes,
-      fetch: (request, server) =>
-        this.dispatch(request, {
+      fetch: (request, server) => {
+        const resolveClientIp = this.resolveClientIp;
+        return this.dispatch(request, {
           get ip() {
-            return server.requestIP(request)?.address;
+            return resolveClientIp(request, () => server.requestIP(request)?.address);
           },
-        }),
+        });
+      },
       idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
     });
     this.status = "running";
@@ -412,4 +482,4 @@ class Lyn<
   }
 }
 
-export { logger, Lyn, LynDatabaseError, LynEnvError, z };
+export { logger, Lyn, LynAuthError, LynDatabaseError, LynEnvError, z };

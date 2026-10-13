@@ -18,7 +18,7 @@ in CONTRIBUTING.md before editing a page.
 
 ## What Lyn is
 
-Lyn is a small backend framework written in TypeScript that runs **only on
+Lyn is an all-in-one backend framework written in TypeScript that runs **only on
 Bun**. It provides, on top of `Bun.serve`:
 
 - a chainable route builder (`new Lyn().get(...).post(...).listen()`) with
@@ -29,12 +29,14 @@ Bun**. It provides, on top of `Bun.serve`:
 - a uniform JSON error format (`LynError`),
 - typed environment-variable loading at startup,
 - Postgres through Drizzle, built in (`database: { schema }` → typed `ctx.db`),
+- auth through better-auth, built in (`auth: defineAuth({ … })` → `{ auth: true }` guards, typed `ctx.user`),
 - pino logging.
 
 It targets POCs, solopreneurs and agencies: users should write as little
 configuration as possible, and every public API must be precisely typed.
-Auth (better-auth on top of the database) is planned but **not wired in
-yet**. The package (`@rouret/lyn`) is published on npm; `bun run build` writes
+Batteries included: every tool Lyn uses (drizzle-kit, better-auth…) is a
+regular dependency, there are **no peer dependencies**, and users import
+them only through Lyn's entries. The package (`@rouret/lyn`) is published on npm; `bun run build` writes
 it to `dist/`, `bun run release` publishes a new version.
 
 ## Commands
@@ -75,17 +77,27 @@ Requires Bun `>= 1.3.6` (`engines` in `package.json`).
 
 ```
 src/
-  index.ts     Lyn class (route builder, handle, listen/stop/url, db), public exports: Lyn, z, logger, LynEnvError, LynDatabaseError
+  index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, LynEnvError, LynDatabaseError, LynAuthError
+  auth.ts      public `@rouret/lyn/auth` entry, the ONLY module importing better-auth at run time: defineAuth (compiles
+               Lyn's config into BetterAuthOptions with the pinned defaults, schema check, email queue, audit plugin),
+               renderAuthEmail, re-exports better-auth/plugins, createAuthMiddleware, APIError
   config.ts    public `@rouret/lyn/config` entry: defineConfig + LynCliConfig (lyn.config.ts for the CLI)
   cli/
     index.ts     `lyn` bin (package.json "bin"): parses `lyn db <generate|migrate|studio>`, sets process.exitCode
     exit-code.ts EXIT_CODE (SUCCESS, FAILURE)
     db.ts        generate / studio → drizzle-kit (temp config, URL read from env), migrate → src/migrations.ts
-  project-config.ts  loadDatabasePaths: optional lyn.config.ts (cwd), defaults src/db/schema.ts and drizzle/ (CLI + migrateOnStart)
+    auth.ts      `lyn auth generate`: imports the project's src/auth.ts, renderAuthSchema(definition.tables()) → src/db/auth-schema.ts
+  project-config.ts  loadDatabasePaths / loadAuthPaths: optional lyn.config.ts (cwd), defaults src/db/schema.ts, drizzle/,
+               src/auth.ts, src/db/auth-schema.ts (CLI + migrateOnStart)
+  client-ip.ts createClientIpResolver: server.clientIp ("socket" | x-forwarded-for + hops | single-value header)
   migrations.ts  assertMigrationsExist, applyMigrations (drizzle migrator on a reserved connection holding pg_advisory_lock)
   db.ts        public `@rouret/lyn/db` entry: re-exports drizzle-orm + drizzle-orm/pg-core (5 ambiguous types re-exported from pg-core)
   features/
-    feature.ts   FeatureDefinition: config → { env?, create(env) → Feature } | undefined; Feature: { context?, onRequest? (async), onStart?, onStop?, onResponse?, mapError? } — internal, not a public plugin API
+    feature.ts   FeatureDefinition: config → { env?, create({ app, own, context }) → Feature } | undefined; Feature: { context?, routes?,
+                 reservedPrefixes?, authenticate?, logPath?, onRequest? (async), onStart?, onStop?, onResponse?, mapError? } — internal, not a public plugin API
+    auth.ts      authFeature (no runtime better-auth import): env (BETTER_AUTH_SECRET/URL/TRUSTED_ORIGINS), strict-env checks,
+                 GET+POST basePath/* routes, authenticate (getSession + Origin check), APIError mapping, logPath, pinned-options check,
+                 the auth types (LynAuthDefinition, AuthOf, AuthContext, GuardOf, GuardContext)
     cors.ts      CorsConfig, corsFeature (onResponse: actual + preflight headers)
     rate-limit.ts  RateLimitConfig, rateLimitFeature (onRequest: fixed window per key, in memory, 429 + Retry-After)
     database.ts  DatabaseConfig, databaseFeature (DATABASE_URL env, Bun SQL, snake_case, ping / close, Postgres SQLSTATE → 409/400), DatabaseContext, DatabaseOf
@@ -101,12 +113,12 @@ src/
   request.ts   Route match → 404/405/OPTIONS, or lifecycle: validation → handler → response / error
   types.ts     All public & internal types (Context, Validation, RouteHandler, LynConfig…)
   env.ts       Env-var schema → parsed values, throws LynEnvError on invalid/missing
-  error.ts     LynError + concrete errors (VALIDATION, NO_BODY, INVALID_JSON, UNSUPPORTED_MEDIA_TYPE, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, TOO_MANY_REQUESTS, INTERNAL_SERVER_ERROR)
+  error.ts     LynError + concrete errors (VALIDATION, NO_BODY, INVALID_JSON, UNSUPPORTED_MEDIA_TYPE, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, TOO_MANY_REQUESTS, INTERNAL_SERVER_ERROR)
   logger.ts    one pino root `logger` (exported) + `internalLogger` child (msgPrefix "[Lyn] ");
                options from env: JSON in production, pino-pretty otherwise, LOG_LEVEL, silent in lyn-test
   http-status.ts  HTTP_STATUS (named status codes), isClientError, isServerError
   utils.ts     getDefaultStatusFromMethod
-test/          bun:test suites + constantsTest.ts (TEST_LYN_CONFIG) + fixtures/ (Drizzle schema, SQL)
+test/          bun:test suites + constantsTest.ts (TEST_LYN_CONFIG) + fixtures/ (Drizzle schema, SQL, auth.ts + generated auth-schema.ts)
 testing/       local.ts (dev sandbox) and utilsTest.ts (createTestClient, built on app.handle)
 scripts/build.ts  `bun run build`: Bun.build + tsc (tsconfig.build.json) → dist/
 scripts/check-package.ts  `bun run check:package`: consumer smoke test of the packed tarball (CI job `package`)
@@ -128,9 +140,10 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 
 - `get/post/put/delete(path, handler, validation?)` add a `Route` to the
   router and return `this`. `get` has no body generic.
-- `handle(request)` is the single entry point (`dispatch(request, { ip: undefined })`;
-  `listen()` calls `dispatch` with a lazy `ip` getter, so `server.requestIP` only
-  runs when a feature reads it). `dispatch` returns a `Response` directly when
+- `handle(request, { ip? })` is the single entry point (`dispatch(request, { ip })`;
+  `listen()` calls `dispatch` with a lazy `ip` getter that runs the
+  `server.clientIp` resolver, so `server.requestIP` only runs when something
+  reads it). `ctx.ip` and the rate limit default key read that `ip`. `dispatch` returns a `Response` directly when
   nothing awaits (sync handler, no `onRequest`), a promise otherwise; `handle()`
   always returns a promise. Steps: request id + request logger
   (`createRequestLogger`: the pino child is created on the first line; `logRequest`
@@ -168,6 +181,11 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
   `stop()`s every app (errors logged through `errorForLog`), then re-raises the signal so the
   process exits as usual, unless the user has their own listener for it.
 - Any number of `Lyn` instances may coexist (no singleton).
+- The constructor creates features in order, each `create` receiving the
+  context of the earlier ones (auth needs `db`), then adds their `routes`
+  to the router. `addRoute` refuses user paths under a feature's
+  `reservedPrefixes` (compared by segments: `/api/authors` is fine) and an
+  `auth` guard when no feature authenticates.
 
 ### Router (`src/router.ts`)
 
@@ -199,17 +217,20 @@ handleRequestLifecycle
        body   → readJsonBody: size? JSON content type? JSON.parse in try, safeParse  → PAYLOAD_TOO_LARGE / NO_BODY / UNSUPPORTED_MEDIA_TYPE / INVALID_JSON / VALIDATION
        params → parseParams: coerce per field, safeParse                       → VALIDATION
        query  → parseQuery: coerce per field, safeParse (empty query allowed)  → VALIDATION
+       auth   → only when validation.auth is set: feature.authenticate BEFORE body/params/query (401 / 403 CSRF),
+                its context (user, session) merged into the handler's
        return handler(context)   (408 after server.requestTimeoutMs, default 30s, which also aborts ctx.signal;
                                   the timer is armed only when the body is read or the handler returns a promise:
                                   a timer cannot interrupt synchronous code anyway. ctx.signal is a getter that
                                   builds AbortSignal.any([request.signal, timeout]) on first read)
-  └─ handleResponse: undefined → empty body, no Content-Type; string → text/plain; charset=utf-8; anything else → Response.json.
+  └─ handleResponse: a Response → rebuilt (its headers may be immutable) with set.headers it lacks, Set-Cookie appended,
+     X-Request-Id + nosniff; undefined → empty body, no Content-Type; string → text/plain; charset=utf-8; anything else → Response.json.
      Headers untouched → a plain init object (Content-Type, X-Request-Id, nosniff): no Headers object at all;
      touched → defaults added to the handler's Headers.
      Every Response is created with `X-Request-Id` and `X-Content-Type-Options: nosniff` (unless the handler
      set its own): handleResponse, handleError(error, requestId), the OPTIONS 204, invalidHostResponse.
      dispatch never reads response.headers: Bun builds that Headers object lazily (~45 ns).
-  └─ catch: isLynError → handleError(error) ; else log + InternalServerError (500, no details leaked)
+  └─ catch: isLynError → handleError(error) ; mapError → LynError or Response (auth redirects) ; else log + InternalServerError (500, no details leaked)
 
 handleError → Response.json({ code, message, cause }, { status, headers: error.headers })
 ```
@@ -278,6 +299,45 @@ Users only see `new Lyn({ … })` options.
   re-run it on every Bun or Drizzle upgrade, and drop the patch once
   upstream is fixed.
 
+### Auth (`src/auth.ts`, `src/features/auth.ts`)
+
+- `defineAuth(config)` (pure: the CLI imports it) returns a
+  `LynAuthDefinition`: `{ basePath, cookieDomain, tables(), create(input) }`
+  plus a phantom `__instance` type (`ReturnType<typeof betterAuth<CompiledOptions>>`).
+  `AuthOf`, `AuthContext` and `GuardContext` read `__instance["$Infer"]["Session"]`.
+  Plugin fields reach `$Infer` because `defineAuth` has a `const` type
+  parameter and `CompiledOptions` keeps the plugins tuple and the
+  `additionalFields` types; never intersect it with `BetterAuthOptions`
+  (that widens every field).
+- `authFeature` (order: database, auth, cors, rate limit) parses
+  `BETTER_AUTH_SECRET` (`minLength: 32`, placeholders refused),
+  `BETTER_AUTH_URL` (`type: "url"`) and `BETTER_AUTH_TRUSTED_ORIGINS`
+  (optional) with the user env. `NODE_ENV` other than development / test /
+  lyn-test is strict: https URL, `server.clientIp`, `email.send` required,
+  no wildcard origins. `cors` must have `credentials` and no `"*"`.
+- `create` builds better-auth with everything security-related set
+  explicitly (better-auth's own `NODE_ENV` / `TEST` logic is never
+  inherited): origin and CSRF checks on, rate limit on with per-endpoint
+  rules (better-auth's memory store, which prunes itself), `secret` and
+  `baseURL` passed, `useSecureCookies`, `ipAddressHeaders:
+  ["x-lyn-client-ip"]`, argon2id via `Bun.password`, uuid ids, telemetry
+  off, logger → `internalLogger`. Emails go through a tracked queue drained
+  by `onStop` (10 s). `onStart` re-checks the merged options
+  (`$context`), since a plugin's `init` can change them.
+- Schema check at construction: `getAuthTables(options)` against
+  `database.schema` by **export name and property name**, which is how
+  the Drizzle adapter addresses tables and columns.
+- The auth routes strip any incoming `x-lyn-client-ip` and set the
+  resolved IP. `authenticate` calls `getSession({ returnHeaders: true })`,
+  forwards its `Set-Cookie` (also on 401), and refuses cookie-authenticated
+  POST/PUT/DELETE from an untrusted origin (403 `CSRF`, or no session with
+  `"optional"`). Requests on the auth prefix are logged as `basePath/*`.
+- `APIError`s thrown in handlers are detected by duck typing (`name`,
+  string `status`, `statusCode`) → `LynError`, or a 302 `Response` for
+  `status === "FOUND"`.
+- `test/auth.test.ts` (Postgres) covers the flows and the better-auth
+  behaviours Lyn relies on; run it on every better-auth upgrade (`~1.7.7`).
+
 ### Rate limit (`src/features/rate-limit.ts`)
 
 Disabled unless `config.rateLimit` is set (`max`, `windowMs` default 60 s,
@@ -309,14 +369,17 @@ Refused origins get no CORS header but the request is still processed.
 
 ### Typing
 
-`Context<TBody, TParams, TQuery, TAppContext>` = `BodyContext & ParamsContext & QueryContext & TAppContext & { request, set, signal }`.
+`Context<TBody, TParams, TQuery, TAppContext>` = `BodyContext & ParamsContext & QueryContext & TAppContext & { request, set, signal, ip }`.
 Generics default to `undefined`, so `ctx.body` only exists when a body schema
 is passed. `Lyn<TEnvConfig, TSchema>`: `TSchema` is inferred from
 `database.schema` (default `undefined`); route methods pass
 `DatabaseContext<TSchema>` as `TAppContext`, so `ctx.db` exists only with a
 database, and `app.db` is `DatabaseOf<TSchema>` — a branded type whose only
 key is the "No database configured…" message otherwise. Conditionals use
-`[TSchema] extends [DatabaseSchema]` to avoid distribution. Every typing
+`[TSchema] extends [DatabaseSchema]` to avoid distribution. A third
+generic, `TAuth`, is inferred from `auth`; route methods take a `const
+TGuard extends GuardOf<TAuth>` from `validation.auth`, and `auth` without
+`database` is a type error (`AuthNeedsDatabase`). Every typing
 change ships with `@ts-expect-error` / `satisfies` cases in
 `test/types.test.ts`. Allowed schema shapes:
 
@@ -326,11 +389,12 @@ change ships with `@ts-expect-error` / `satisfies` cases in
 
 ### Build (`scripts/build.ts`)
 
-- `Bun.build` (target bun) bundles the four entries (`index`, `db`,
-  `config`, `cli/index`) to `dist/`. Every `dependencies` and
-  `peerDependencies` package (and its subpaths) stays external: Lyn and the
-  user must share one `drizzle-orm` instance for the JSON patch, and pino
-  loads `pino-pretty` by name. `src/index.ts` imports only `version` from
+- `Bun.build` (target bun, `splitting: true`) bundles the five entries
+  (`index`, `db`, `auth`, `config`, `cli/index`) to `dist/`. Shared chunks
+  give every entry one logger and one request-log `AsyncLocalStorage`.
+  Every `dependencies` package (and its subpaths) stays external: Lyn and
+  the user must share one `drizzle-orm` instance for the JSON patch, and
+  pino loads `pino-pretty` by name. `src/index.ts` imports only `version` from
   `package.json`, so the rest isn't inlined.
 - `tsc -p tsconfig.build.json` emits the `.d.ts`, then the script rewrites
   their `#lyn/*` specifiers to relative `./x.js` paths: the `imports` map
@@ -343,10 +407,12 @@ change ships with `@ts-expect-error` / `satisfies` cases in
   code at import time.
 - `scripts/check-package.ts` packs the tarball, runs publint and attw
   (`esm-only` profile) on it, installs it in a temp consumer project and
-  checks: consumer `tsc` (a `@ts-expect-error` fails if Lyn's types fall
-  back to `any`), one request through `app.handle()` with pretty logs, the
-  JSON patch on the consumer's drizzle-orm (one instance), `lyn --help`
-  and `lyn db generate` with a `lyn.config.ts`. Run it after any change to
+  checks: `lyn auth generate`, that `dist/index.js` and its chunks import
+  nothing from better-auth, consumer `tsc` (a `@ts-expect-error` fails if
+  Lyn's types fall back to `any`, auth guards included), one request
+  through `app.handle()` with pretty logs, the JSON patch on the
+  consumer's drizzle-orm (one instance), `lyn --help` and `lyn db generate`
+  with a `lyn.config.ts`, the consumer having no drizzle-kit of its own. Run it after any change to
   the build, `package.json` or an entry point.
 - Releases are local, run by the maintainer with `bun run release <patch|minor|major|x.y.z>`
   (`--dry-run` stops after `bun publish --dry-run` and undoes the version
@@ -365,17 +431,22 @@ change ships with `@ts-expect-error` / `satisfies` cases in
 ### CLI (`src/cli/`)
 
 - `lyn db generate | studio` spawn drizzle-kit's `bin.cjs` with
-  `bun --bun`, from the project's own `node_modules` (parent directories
-  are not searched, never auto-installed). drizzle-kit is an **optional peer dependency**: missing
-  → error telling to `bun add -d drizzle-kit`. Lyn writes a temporary
+  `bun --bun`, resolved from Lyn's own location
+  (`import.meta.resolve("drizzle-kit")`): an isolated install doesn't
+  hoist Lyn's dependencies to the project. Lyn writes a temporary
   `drizzle.config.ts` (dialect, schema/out paths relative to the project,
   `casing: "snake_case"`, `process.env.DATABASE_URL`) and deletes it after;
   the URL is never written to disk. Extra args are passed through.
   drizzle-kit runs in the project root and reads existing snapshots from
   `./${out}/meta`, so an absolute `out` breaks every generate after the
   first one. It also exits with 0 when it crashes.
-- `lyn db migrate` uses `drizzle-orm/bun-sql/migrator` directly, so
-  production installs don't need drizzle-kit.
+- `lyn db migrate` uses `drizzle-orm/bun-sql/migrator` directly.
+- `lyn auth generate` writes `pgTable`s from `getAuthTables` (through
+  `definition.tables()`, so the CLI imports no better-auth itself). Field
+  functions are mapped by what they return (a `Date` → `.defaultNow()` /
+  `.$onUpdate(() => new Date())`); anything else is an error naming the
+  field. `test/auth-config.test.ts` checks a generated file passes the
+  construction-time schema check.
 - `DATABASE_URL` is read through `parseEnvs` (same `LynEnvError` format);
   Bun loads `.env` from the cwd.
 - Tests (`test/cli.test.ts`) run the CLI as a subprocess in temp projects
@@ -385,7 +456,7 @@ change ships with `@ts-expect-error` / `satisfies` cases in
 
 ### Env (`src/env.ts`)
 
-`new Lyn({ env: { key: { name: "ENV_NAME", type: "string" | "number" | "boolean" } } })`
+`new Lyn({ env: { key: { name: "ENV_NAME", type: "string" | "number" | "boolean" | "url", minLength?, optional? } } })`
 is merged with the built-in `{ nodeEnv: { name: "NODE_ENV", type: "string" } }`.
 All variables are parsed from `Bun.env`; blank values count as missing; any
 failure throws one `LynEnvError` listing `NAME: missing` / `NAME: expected …`
@@ -408,6 +479,10 @@ Treat these as current behaviour. Fix them only when asked, and update
 - `DELETE` defaults to 204, so a returned body is dropped by the runtime.
 - An app with a database can't `listen()` again after `stop()` (the pool is
   closed); tests and scripts create a new app instead.
+- Only routes declaring `auth` get the Origin (CSRF) check; a handler
+  calling `auth.api.getSession()` itself has none.
+- better-auth's rate-limit store is a module-level `Map`: every app in the
+  process shares it, so tests give each simulated client its own IP.
 
 ## Conventions
 
@@ -565,5 +640,7 @@ the bad ones, and check that the good ones are still true.
 
 Done: routes, lifecycle, body/params/query validation, logger, env vars,
 CORS, Postgres with Drizzle, documentation, CLI and migrations, example
-project, publish to npm.
-Todo: auth (better-auth on top of the database), security checklist.
+project, publish to npm, auth phase 1 (email + password, sessions,
+guards).
+Todo: auth phase 2+ (social, magic link, two-factor, organizations, roles),
+security checklist.

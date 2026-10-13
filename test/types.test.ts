@@ -3,6 +3,19 @@ import { expect, it } from "bun:test";
 import { TEST_LYN_CONFIG } from "test/constantsTest";
 import z from "zod";
 import * as databaseSchema from "test/fixtures/schema";
+import * as authSchema from "test/fixtures/auth-schema";
+import { defineAuth, twoFactor } from "#lyn/auth";
+
+const withAuthEnv = <T>(build: () => T): T => {
+  Bun.env.BETTER_AUTH_SECRET = "k3dP9vQ2xL7mN4wR8tY1zB6cF5hJ0sAa";
+  Bun.env.BETTER_AUTH_URL = "http://localhost:3000";
+  try {
+    return build();
+  } finally {
+    delete Bun.env.BETTER_AUTH_SECRET;
+    delete Bun.env.BETTER_AUTH_URL;
+  }
+};
 
 it("only exposes the context fields that have a schema", () => {
   new Lyn(TEST_LYN_CONFIG)
@@ -112,5 +125,75 @@ it("leaves db out of apps without a database", () => {
   expect(() => {
     // @ts-expect-error app.db is unusable without a database
     app.db.select();
+  }).toThrow();
+});
+
+it("types ctx.ip", () => {
+  new Lyn(TEST_LYN_CONFIG).get("/", ({ ip }) => {
+    ip satisfies string | undefined;
+    return "ok";
+  });
+  expect(true).toBe(true);
+});
+
+it("types the session from the auth config and the guard", () => {
+  const authConfig = defineAuth({
+    emailAndPassword: true,
+    plugins: [twoFactor()],
+    user: { additionalFields: { plan: { type: "string", defaultValue: "free", input: false } } },
+  });
+  const buildApp = () => {
+    const app = withAuthEnv(
+      () =>
+        new Lyn({
+          ...TEST_LYN_CONFIG,
+          database: { schema: authSchema, url: "postgres://lyn:lyn@127.0.0.1:1/lyn" },
+          auth: authConfig,
+        })
+    )
+      .get(
+        "/me",
+        ({ user, session, auth }) => {
+          user.email satisfies string;
+          user.plan satisfies string;
+          user.twoFactorEnabled satisfies boolean | null | undefined;
+          session.expiresAt satisfies Date;
+          // @ts-expect-error unknown user fields are type errors
+          user.missing;
+          auth.api.getSession satisfies Function;
+          return user;
+        },
+        { auth: true }
+      )
+      .get(
+        "/feed",
+        ({ user }) => {
+          // @ts-expect-error user may be null with "optional"
+          user.email;
+          return user?.email ?? null;
+        },
+        { auth: "optional" }
+      )
+      .get("/public", (context) => {
+        // @ts-expect-error user is absent without a guard
+        context.user;
+        return "ok";
+      });
+
+    app.auth.api satisfies object;
+    // @ts-expect-error a guard is true or "optional"
+    app.get("/bad", () => "no", { auth: false });
+    return app;
+  };
+
+  // The fixture schema has no twoFactor tables: only the types are checked here.
+  expect(buildApp).toThrow("Auth schema out of date");
+});
+
+it("leaves auth out of apps without auth", () => {
+  const app = new Lyn(TEST_LYN_CONFIG);
+  expect(() => {
+    // @ts-expect-error app.auth is unusable without auth
+    app.auth.api;
   }).toThrow();
 });

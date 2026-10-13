@@ -67,6 +67,10 @@ cors: {
 - A request from a refused origin is still processed: the browser simply
   hides the response from the page.
 
+With [auth](../integrations/auth.md#cors), `credentials: true` is
+required, so browsers send the session cookie, and `origin: "*"` is
+refused.
+
 ::: warning CORS is not access control
 CORS protects your users' browsers, not your server. Any other client can
 still call your API: check permissions in your handlers. See

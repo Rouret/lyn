@@ -394,3 +394,49 @@ describe("request timeout", () => {
     ).toThrow("server.requestTimeoutMs must be a positive integer");
   });
 });
+
+describe("Returned Response", () => {
+  it("is passed through with set.headers, the request id and nosniff", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).get("/", ({ set }) => {
+      set.headers.append("set-cookie", "a=1");
+      set.headers.set("x-from-set", "yes");
+      set.headers.set("content-type", "text/html");
+      return new Response("created", {
+        status: 201,
+        headers: { "content-type": "text/plain", "set-cookie": "b=2" },
+      });
+    });
+
+    const response = await createTestClient(app).get("/");
+
+    expect(response.status).toBe(201);
+    expect(await response.text()).toBe("created");
+    expect(response.headers.get("content-type")).toBe("text/plain");
+    expect(response.headers.get("x-from-set")).toBe("yes");
+    expect(response.headers.getSetCookie()).toEqual(["b=2", "a=1"]);
+    expect(response.headers.get("x-request-id")).toBeString();
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("works with immutable headers", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).get("/", ({ set }) => {
+      set.headers.append("set-cookie", "a=1");
+      return Response.redirect("https://example.com/next", 302);
+    });
+
+    const response = await createTestClient(app).get("/");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("https://example.com/next");
+    expect(response.headers.getSetCookie()).toEqual(["a=1"]);
+  });
+
+  it("keeps its status on DELETE", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).delete("/", async () => Response.json({ ok: true }));
+
+    const response = await createTestClient(app).delete("/");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+  });
+});

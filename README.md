@@ -1,7 +1,7 @@
 <h1 align="center">Lyn</h1>
 
 <p align="center">
-  <b>Type-safe APIs on Bun, without the setup.</b>
+  <b>The batteries-included backend for Bun: routes, Postgres and auth in one install.</b>
 </p>
 
 <p align="center">
@@ -18,10 +18,9 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-Lyn is a small backend framework for [Bun](https://bun.sh). Chain your
-routes, describe their inputs with [Zod](https://zod.dev), and get typed
-handlers, request validation, consistent JSON errors and Postgres out of
-the box.
+Lyn is an all-in-one backend framework for [Bun](https://bun.sh): typed
+routes, validation, Postgres, migrations and auth, already wired
+together. One `bun add`, no stack to assemble.
 
 It is made for proofs of concept, solo developers and agencies: a working,
 safe API quickly, without assembling a stack first.
@@ -74,7 +73,6 @@ Create the table, then start the server:
 
 ```sh
 echo "DATABASE_URL=postgres://postgres:changeme@localhost:5432/app" > .env
-bun add -d drizzle-kit
 bunx lyn db generate && bunx lyn db migrate
 NODE_ENV=development bun run src/index.ts
 ```
@@ -97,6 +95,7 @@ Next steps are in [Getting started](https://rouret.github.io/lyn/guide/getting-s
 
 - **Postgres built in**: pass a Drizzle schema, get a typed `db` in every handler.
 - **Migrations**: `lyn db generate` and `lyn db migrate`, or `migrateOnStart`.
+- **Auth built in**: sign-up, sign-in and sessions with better-auth; `{ auth: true }` protects a route.
 - **Typed handlers**: `body`, `params` and `query` are typed from your Zod schemas.
 - **Validation**: invalid requests get a `400` before your handler runs.
 - **One error format**: every error has the same JSON shape, and internal details never leak.
@@ -112,7 +111,7 @@ Next steps are in [Getting started](https://rouret.github.io/lyn/guide/getting-s
 | Introduction | [Why Lyn](https://rouret.github.io/lyn/guide/introduction) |
 | Essentials | [Routing](https://rouret.github.io/lyn/essentials/routing) · [Handlers](https://rouret.github.io/lyn/essentials/handlers) · [Validation](https://rouret.github.io/lyn/essentials/validation) · [Errors](https://rouret.github.io/lyn/essentials/errors) |
 | Configuration | [Overview](https://rouret.github.io/lyn/configuration/overview) · [Environment variables](https://rouret.github.io/lyn/configuration/environment-variables) · [CORS](https://rouret.github.io/lyn/configuration/cors) · [Logging](https://rouret.github.io/lyn/configuration/logging) |
-| Database | [Postgres with Drizzle](https://rouret.github.io/lyn/integrations/database) |
+| Database | [Postgres with Drizzle](https://rouret.github.io/lyn/integrations/database) · [Authentication](https://rouret.github.io/lyn/integrations/auth) |
 | Guides | [Testing](https://rouret.github.io/lyn/guides/testing) |
 | Reference | [API](https://rouret.github.io/lyn/reference/api) |
 
@@ -144,7 +143,8 @@ and tests.
 - [ ] OpenAPI
 - [ ] OpenTelemetry
 - [ ] Cache
-- [ ] Authentication
+- [x] Authentication: email and password
+- [ ] Authentication: social sign-in, two-factor, organizations
 - [ ] Security checklist
 
 ## Contributing

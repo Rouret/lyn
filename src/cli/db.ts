@@ -7,7 +7,8 @@ import { SQL } from "bun";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const DB_COMMANDS = ["generate", "migrate", "studio"] as const;
 
@@ -15,13 +16,9 @@ export type DbCommand = (typeof DB_COMMANDS)[number];
 
 const readDatabaseUrl = () => parseEnvs(DATABASE_URL_ENV_CONFIG)[0].databaseUrl;
 
-const findDrizzleKitBin = (projectRoot: string): string => {
-  const bin = join(projectRoot, "node_modules", "drizzle-kit", "bin.cjs");
-  if (existsSync(bin)) return bin;
-  throw new Error(
-    "drizzle-kit is not installed: run `bun add -d drizzle-kit` to use `lyn db generate` and `lyn db studio`"
-  );
-};
+// Resolved from Lyn, not the project: an isolated install doesn't hoist Lyn's dependencies.
+const drizzleKitBin = () =>
+  join(dirname(fileURLToPath(import.meta.resolve("drizzle-kit"))), "bin.cjs");
 
 const assertSchemaExists = (paths: DatabasePaths) => {
   if (!existsSync(paths.schema))
@@ -46,7 +43,6 @@ const runDrizzleKit = async (
   paths: DatabasePaths,
   args: string[]
 ): Promise<number> => {
-  const bin = findDrizzleKitBin(paths.projectRoot);
   assertSchemaExists(paths);
 
   const configDir = await mkdtemp(join(tmpdir(), "lyn-drizzle-kit-"));
@@ -54,7 +50,7 @@ const runDrizzleKit = async (
   try {
     await Bun.write(configPath, drizzleKitConfig(paths));
     const child = Bun.spawn(
-      [process.execPath, "--bun", bin, command, "--config", configPath, ...args],
+      [process.execPath, "--bun", drizzleKitBin(), command, "--config", configPath, ...args],
       { cwd: paths.projectRoot, stdio: ["inherit", "inherit", "inherit"] }
     );
     return await child.exited;
