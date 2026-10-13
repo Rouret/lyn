@@ -1,8 +1,11 @@
 import { EXIT_CODE } from "#lyn/cli/exit-code";
+import { parseEnvs } from "#lyn/env";
+import { DATABASE_URL_ENV_CONFIG } from "#lyn/features/database";
+import { SQL } from "bun";
 import { loadAuthPaths, projectRelativePath } from "#lyn/project-config";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
 
-export const AUTH_COMMANDS = ["generate"] as const;
+export const AUTH_COMMANDS = ["generate", "promote"] as const;
 
 export type AuthCommand = (typeof AUTH_COMMANDS)[number];
 
@@ -36,22 +39,18 @@ const builderOf = (where: string, field: DBFieldAttribute) => {
   return builder;
 };
 
-// Field functions can't be serialized: each one is mapped by what it returns.
+// better-auth applies default and onUpdate functions itself: a date one also becomes a database default.
 const producesDate = (fn: unknown) => typeof fn === "function" && fn() instanceof Date;
 
-const defaultOf = (where: string, field: DBFieldAttribute) => {
+const defaultOf = (field: DBFieldAttribute) => {
   const { defaultValue } = field;
   if (defaultValue === undefined || defaultValue === null) return "";
   if (typeof defaultValue !== "function") return `.default(${JSON.stringify(defaultValue)})`;
-  if (field.type === "date" && producesDate(defaultValue)) return ".defaultNow()";
-  throw new Error(`${where}: cannot write the default function of this field, set it in the schema yourself`);
+  return producesDate(defaultValue) ? ".defaultNow()" : "";
 };
 
-const onUpdateOf = (where: string, field: DBFieldAttribute) => {
-  if (!field.onUpdate) return "";
-  if (field.type === "date" && producesDate(field.onUpdate)) return ".$onUpdate(() => new Date())";
-  throw new Error(`${where}: cannot write the onUpdate function of this field, set it in the schema yourself`);
-};
+const onUpdateOf = (field: DBFieldAttribute) =>
+  producesDate(field.onUpdate) ? ".$onUpdate(() => new Date())" : "";
 
 const columnOf = (table: AuthTable, key: string, field: DBFieldAttribute) => {
   const where = `${table.modelName}.${key}`;
@@ -62,8 +61,8 @@ const columnOf = (table: AuthTable, key: string, field: DBFieldAttribute) => {
     builderOf(where, field),
     field.required ? ".notNull()" : "",
     field.unique ? ".unique()" : "",
-    defaultOf(where, field),
-    onUpdateOf(where, field),
+    defaultOf(field),
+    onUpdateOf(field),
     reference,
   ].join("");
 };
@@ -136,9 +135,27 @@ const generateAuthSchema = async (projectRoot: string): Promise<number> => {
   return EXIT_CODE.SUCCESS;
 };
 
-export const runAuthCommand = async (command: AuthCommand, projectRoot: string) => {
+const DEFAULT_PROMOTED_ROLE = "admin";
+
+// The first admin can't be granted through the admin API, which needs an admin.
+const promoteUser = async ([email, role = DEFAULT_PROMOTED_ROLE]: string[]): Promise<number> => {
+  if (!email) throw new Error("Usage: lyn auth promote <email> [role]");
+  const client = new SQL(parseEnvs(DATABASE_URL_ENV_CONFIG)[0].databaseUrl);
+  try {
+    const updated = await client`update "user" set role = ${role} where email = ${email} returning email`;
+    if (updated.length === 0) throw new Error(`No user with the email ${email}`);
+  } finally {
+    await client.close();
+  }
+  console.log(`${email} now has the role ${role}`);
+  return EXIT_CODE.SUCCESS;
+};
+
+export const runAuthCommand = async (command: AuthCommand, args: string[], projectRoot: string) => {
   switch (command) {
     case "generate":
       return generateAuthSchema(projectRoot);
+    case "promote":
+      return promoteUser(args);
   }
 };

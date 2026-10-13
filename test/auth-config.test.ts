@@ -1,9 +1,10 @@
-import { defineAuth, renderAuthEmail, twoFactor, type AuthConfig } from "#lyn/auth";
+import { defineAuth, html, renderAuthEmail, twoFactor, type AuthConfig } from "#lyn/auth";
 import { renderAuthSchema } from "#lyn/cli/auth";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { LynAuthError, LynEnvError, Lyn, z } from "#lyn/index";
 import type { LynConfig } from "#lyn/types";
+import type { BetterAuthOptions } from "better-auth";
 import { internalLogger } from "#lyn/logger";
 import { describe, expect, it, spyOn } from "bun:test";
 import pino from "pino";
@@ -43,6 +44,9 @@ const createApp = (
     database: { schema, url: UNREACHABLE_DATABASE_URL },
     auth: defineAuth(authConfig),
   });
+
+const optionsOf = (app: ReturnType<typeof createApp>) =>
+  app.auth.options as unknown as BetterAuthOptions;
 
 const STRICT = { ...VALID_ENV, NODE_ENV: "staging", BETTER_AUTH_URL: "https://api.example.com" };
 const STRICT_READY: Partial<LynConfig> = { server: { clientIp: "socket" } };
@@ -255,5 +259,126 @@ describe("generated auth schema", () => {
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
+  });
+});
+
+describe("social sign-in", () => {
+  it("reads provider credentials from the environment, in the same error", () => {
+    withEnv({ ...VALID_ENV, GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined }, () => {
+      expect(() => createApp({ emailAndPassword: true, social: { google: true } })).toThrow(
+        new LynEnvError(["GOOGLE_CLIENT_ID: missing", "GOOGLE_CLIENT_SECRET: missing"])
+      );
+    });
+  });
+
+  it("passes credentials explicitly, and trusts Apple's origin", async () => {
+    const app = withEnv(
+      { ...VALID_ENV, GITHUB_CLIENT_ID: "github-id", GITHUB_CLIENT_SECRET: "github-secret" },
+      () =>
+        createApp({
+          emailAndPassword: true,
+          social: { github: true, apple: { clientId: "apple-id", clientSecret: "apple-secret" } },
+        })
+    );
+
+    const { socialProviders, trustedOrigins } = optionsOf(app);
+    expect(socialProviders?.github).toMatchObject({ clientId: "github-id", clientSecret: "github-secret" });
+    expect(socialProviders?.apple).toMatchObject({ clientId: "apple-id" });
+    expect(trustedOrigins).toContain("https://appleid.apple.com");
+  });
+
+  it("never treats a Microsoft email as verified without xms_edov", async () => {
+    const app = withEnv(VALID_ENV, () =>
+      createApp({
+        emailAndPassword: true,
+        social: {
+          microsoft: { clientId: "id", clientSecret: "secret", mapProfileToUser: () => ({ name: "Ada" }) },
+        },
+      })
+    );
+    const { mapProfileToUser: map } = optionsOf(app).socialProviders!.microsoft as { mapProfileToUser: (profile: object) => Promise<object> };
+
+    expect(await map({ email_verified: true } as never)).toEqual({ name: "Ada", emailVerified: false });
+    expect(await map({ xms_edov: true } as never)).toMatchObject({ emailVerified: true });
+  });
+});
+
+describe("secret rotation", () => {
+  it("checks BETTER_AUTH_SECRETS entries", () => {
+    const long = "r7Tq2Wm9Lx4Np8Vz1Kc6Hb3Jd5Gf0SaE";
+    withEnv({ ...VALID_ENV, BETTER_AUTH_SECRETS: `2:${long},1:short` }, () => {
+      expect(() => createApp()).toThrow("BETTER_AUTH_SECRETS: version 1 needs at least 32 characters");
+    });
+    withEnv({ ...VALID_ENV, BETTER_AUTH_SECRETS: long }, () => {
+      expect(() => createApp()).toThrow("expected comma-separated <version>:<secret> entries");
+    });
+    withEnv({ ...VALID_ENV, BETTER_AUTH_SECRETS: `2:${long}, 1:${VALID_ENV.BETTER_AUTH_SECRET}` }, () => {
+      expect(optionsOf(createApp()).secrets).toEqual([
+        { version: 2, value: long },
+        { version: 1, value: VALID_ENV.BETTER_AUTH_SECRET },
+      ]);
+    });
+  });
+});
+
+describe("plugin settings", () => {
+  it("adds the breached-password check on request", () => {
+    const app = withEnv(VALID_ENV, () => createApp({ emailAndPassword: true, rejectBreachedPasswords: true }));
+    expect(optionsOf(app).plugins?.map((plugin) => plugin.id)).toContain("have-i-been-pwned");
+  });
+
+  it("requires email.send for magic links outside development", () => {
+    withEnv(STRICT, () => {
+      expect(() => createApp({ magicLink: true }, STRICT_READY)).toThrow(
+        "auth email.send is required outside development: magicLink send emails"
+      );
+    });
+  });
+});
+
+describe("email templates", () => {
+  it("renders codes without a link", () => {
+    const email = renderAuthEmail("email-otp", { appName: "Acme", to: "a@b.c", otp: "123456" });
+    expect(email.text).toContain("Code: 123456");
+    expect(email.html).toContain("<strong>123456</strong>");
+    expect(email.url).toBeUndefined();
+  });
+
+  it("speaks French", () => {
+    const email = renderAuthEmail(
+      "reset-password",
+      { appName: "Acme", to: "a@b.c", url: "https://acme.com/reset" },
+      { locale: "fr" }
+    );
+    expect(email.subject).toBe("Réinitialisez votre mot de passe Acme");
+    expect(email.text).toContain("expire dans 30 minutes");
+  });
+
+  it("uses your templates, with html escaping the values", () => {
+    const email = renderAuthEmail(
+      "magic-link",
+      { appName: "Acme", to: "a@b.c", url: "https://acme.com/?a=1&b=2", request: new Request("http://x", { headers: { "accept-language": "de" } }) },
+      {
+        templates: {
+          "magic-link": ({ url, request, expiresInMinutes }) => ({
+            subject: "Hallo\nWelt",
+            text: `Link: ${url} (${expiresInMinutes} min, ${request?.headers.get("accept-language")})`,
+            html: html`<a href="${url}">Anmelden</a>`,
+          }),
+        },
+      }
+    );
+    expect(email.subject).toBe("Hallo Welt");
+    expect(email.text).toBe("Link: https://acme.com/?a=1&b=2 (5 min, de)");
+    expect(email.html).toBe('<a href="https://acme.com/?a=1&amp;b=2">Anmelden</a>');
+  });
+
+  it("builds the html from the text when a template has none", () => {
+    const email = renderAuthEmail(
+      "verify-email",
+      { appName: "Acme", to: "a@b.c", url: "https://acme.com/v" },
+      { templates: { "verify-email": () => ({ subject: "Hi", text: "<b>one</b>\n\ntwo" }) } }
+    );
+    expect(email.html).toBe("<p>&lt;b&gt;one&lt;/b&gt;</p><p>two</p>");
   });
 });

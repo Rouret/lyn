@@ -143,8 +143,8 @@ and tests.
 - [ ] OpenAPI
 - [ ] OpenTelemetry
 - [ ] Cache
-- [x] Authentication: email and password
-- [ ] Authentication: social sign-in, two-factor, organizations
+- [x] Authentication: email and password, social, magic links, codes, two-factor, passkeys
+- [x] Authorization: roles, organizations and permissions, API keys
 - [ ] Security checklist
 
 ## Contributing

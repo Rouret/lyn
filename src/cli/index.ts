@@ -4,13 +4,14 @@ import { DB_COMMANDS, runDbCommand, type DbCommand } from "#lyn/cli/db";
 import { EXIT_CODE } from "#lyn/cli/exit-code";
 
 const USAGE = `Usage: lyn db <command> [drizzle-kit flags]
-       lyn auth generate
+       lyn auth <generate | promote <email> [role]>
 
 Commands:
   db generate     Write the SQL migrations for your schema changes
   db migrate      Apply the pending migrations to DATABASE_URL
   db studio       Open Drizzle Studio on DATABASE_URL
-  auth generate   Write the Drizzle tables your auth config needs`;
+  auth generate   Write the Drizzle tables your auth config needs
+  auth promote    Give a user a role (default admin) in DATABASE_URL`;
 
 const isDbCommand = (command: string | undefined): command is DbCommand =>
   DB_COMMANDS.includes(command as DbCommand);
@@ -25,7 +26,7 @@ const run = async ([group, command, ...args]: string[]): Promise<number> => {
   }
   if (group === "db" && isDbCommand(command))
     return runDbCommand(command, args, process.cwd());
-  if (group === "auth" && isAuthCommand(command)) return runAuthCommand(command, process.cwd());
+  if (group === "auth" && isAuthCommand(command)) return runAuthCommand(command, args, process.cwd());
   console.error(USAGE);
   return EXIT_CODE.FAILURE;
 };

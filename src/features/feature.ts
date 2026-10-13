@@ -1,6 +1,6 @@
 import type { EnvConfig, LynEnv } from "#lyn/env";
 import type { LynError } from "#lyn/error";
-import type { Authenticate } from "#lyn/features/auth";
+import type { Authenticate, Authorize } from "#lyn/features/auth";
 import type { LynConfig, LynSupportedMethods, RouteHandler } from "#lyn/types";
 
 export type ClientInfo = {
@@ -21,6 +21,8 @@ export type Feature = {
   reservedPrefixes?: string[];
   /** Runs before validation on routes declaring `auth`. */
   authenticate?: Authenticate;
+  /** Runs after validation on routes declaring a role or permission guard. */
+  authorize?: Authorize;
   /** Path written in the request log instead of the real one (it may hold a token). */
   logPath?: (pathname: string) => string | undefined;
   onRequest?: (request: Request, client: ClientInfo) => Promise<LynError | undefined>;

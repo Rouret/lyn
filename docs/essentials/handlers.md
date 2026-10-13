@@ -22,6 +22,7 @@ A handler receives one context object and returns the response body.
 | `db` | your typed Drizzle instance | when a [database](../integrations/database.md) is configured |
 | `auth` | the better-auth instance | when [auth](../integrations/auth.md) is configured |
 | `user`, `session` | the signed-in user and session | on routes with [`auth`](../integrations/auth.md#protecting-routes) |
+| `organizationId` | the checked organization | on routes with a [permission guard](../integrations/auth.md#organizations) |
 
 `body`, `params` and `query` don't exist without a schema: TypeScript
 won't let you use them. To read raw data instead, use `request`:

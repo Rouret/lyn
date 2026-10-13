@@ -241,21 +241,6 @@ export const authConfig = defineAuth({ emailAndPassword: true });`,
     expect(schema).toContain('userId: uuid().notNull().references(() => user.id, { onDelete: "cascade" })');
   });
 
-  it("names a field whose default it cannot write", async () => {
-    const project = await createProject({
-      "src/auth.ts": `import { defineAuth } from ${AUTH_MODULE};
-export default defineAuth({
-  emailAndPassword: true,
-  user: { additionalFields: { code: { type: "string", defaultValue: () => "x" } } },
-});`,
-    });
-
-    const { stderr, exitCode } = await runCli(project, ["auth", "generate"]);
-
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain("user.code: cannot write the default function of this field");
-  });
-
   it("explains that src/auth.ts must not import the app", async () => {
     const project = await createProject({
       "src/auth.ts": `throw new Error("DATABASE_URL: missing");`,
@@ -275,5 +260,42 @@ export default defineAuth({
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain("No auth config at src/auth.ts");
+  });
+});
+
+describe("lyn auth promote", () => {
+  it("needs an email", async () => {
+    const project = await createProject({});
+
+    const { stderr, exitCode } = await runCli(project, ["auth", "promote"]);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("Usage: lyn auth promote <email> [role]");
+  });
+});
+
+describe.skipIf(!TEST_DATABASE_URL)("lyn auth promote (Postgres)", () => {
+  const sql = new SQL(TEST_DATABASE_URL ?? "");
+
+  afterAll(async () => {
+    await sql`drop table if exists "user"`;
+    await sql.close();
+  });
+
+  it("gives a user a role, admin by default", async () => {
+    await sql`drop table if exists "user"`;
+    await sql`create table "user" (email text primary key, role text)`;
+    await sql`insert into "user" (email) values ('ada@example.com')`;
+    const project = await createProject({});
+    const env = { DATABASE_URL: TEST_DATABASE_URL! };
+
+    const promoted = await runCli(project, ["auth", "promote", "ada@example.com"], env);
+    const unknown = await runCli(project, ["auth", "promote", "nobody@example.com", "editor"], env);
+
+    expect(promoted.exitCode).toBe(0);
+    const [{ role }] = await sql`select role from "user" where email = 'ada@example.com'`;
+    expect(role).toBe("admin");
+    expect(unknown.exitCode).toBe(1);
+    expect(unknown.stderr).toContain("No user with the email nobody@example.com");
   });
 });

@@ -20,7 +20,7 @@ import { parseParams } from "#lyn/params";
 import { parseQuery } from "#lyn/query";
 import type { RouteMatch } from "#lyn/router";
 import type { ClientInfo } from "#lyn/features/feature";
-import type { Authenticate } from "#lyn/features/auth";
+import type { Authenticate, Authorize } from "#lyn/features/auth";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
 import type { ZodSafeParseResult } from "zod";
 
@@ -34,6 +34,8 @@ import type { ZodSafeParseResult } from "zod";
  */
 type AnyRoute = Route<any, any, any, any>;
 
+export type RouteGuards = { authenticate: Authenticate; authorize?: Authorize };
+
 type RequestDispatch = {
   request: Request;
   pathname: string;
@@ -41,7 +43,7 @@ type RequestDispatch = {
   log: RequestLogger;
   requestId: string;
   appContext: Record<string, unknown>;
-  authenticate: Authenticate | undefined;
+  guards: RouteGuards | undefined;
   client: ClientInfo;
   mapError: (error: unknown) => LynError | Response | undefined;
   maxBodyBytes: number;
@@ -55,7 +57,7 @@ export const handleRouteMatch = ({
   log,
   requestId,
   appContext,
-  authenticate,
+  guards,
   client,
   mapError,
   maxBodyBytes,
@@ -67,7 +69,7 @@ export const handleRouteMatch = ({
         log,
         requestId,
         appContext,
-        authenticate,
+        guards,
         client,
         mapError,
         maxBodyBytes,
@@ -100,7 +102,7 @@ const handleRequestLifecycle = (
     log,
     requestId,
     appContext,
-    authenticate,
+    guards,
     client,
     mapError,
     maxBodyBytes,
@@ -115,14 +117,24 @@ const handleRequestLifecycle = (
     handleLifecycleError(error, { log, mapError, requestId });
 
   const guard = route.validation?.auth;
+  const authorize =
+    typeof guard === "object" && guards?.authorize
+      ? (context: Record<string, unknown>) => guards.authorize!(request, guard, context)
+      : undefined;
   const runRequest = (context: Record<string, unknown>) =>
-    handleRequest(request, params, route, { set, abort, appContext: context, client }, maxBodyBytes);
+    handleRequest(
+      request,
+      params,
+      route,
+      { set, abort, appContext: context, client, authorize },
+      maxBodyBytes
+    );
 
   try {
     const pendingBody =
-      guard === undefined || !authenticate
+      guard === undefined || !guards
         ? runRequest(appContext)
-        : authenticate(request, guard, set).then((session) =>
+        : guards.authenticate(request, guard, set).then((session) =>
             runRequest({ ...appContext, ...session })
           );
     if (!isPromiseLike(pendingBody)) return respond(pendingBody);
@@ -308,6 +320,8 @@ type HandlerInput = {
   abort: RequestAbort;
   appContext: Record<string, unknown>;
   client: ClientInfo;
+  /** Role and permission checks, on the validated context. */
+  authorize: ((context: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
 };
 
 type ValidatedInput = { body?: unknown; params?: unknown; query?: unknown };
@@ -333,9 +347,9 @@ const runHandler = (
   request: Request,
   params: Record<string, string>,
   { handler, validation }: AnyRoute,
-  { set, abort, appContext, client }: HandlerInput,
+  { set, abort, appContext, client, authorize }: HandlerInput,
   validatedInput: ValidatedInput
-): RouteHandlerBodyResponse => {
+): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
   if (validation?.params) {
     validatedInput.params = dataOrThrow(
       parseParams(params, validation.params)
@@ -349,18 +363,24 @@ const runHandler = (
     );
   }
 
-  return handler({
-    ...appContext,
-    request,
-    set,
-    get signal() {
-      return abort.signal;
-    },
-    get ip() {
-      return client.ip;
-    },
-    ...validatedInput,
-  });
+  const callHandler = (context: Record<string, unknown>) =>
+    handler({
+      ...context,
+      request,
+      set,
+      get signal() {
+        return abort.signal;
+      },
+      get ip() {
+        return client.ip;
+      },
+      ...validatedInput,
+    });
+
+  if (!authorize) return callHandler(appContext);
+  return authorize({ ...appContext, ...validatedInput }).then((granted) =>
+    callHandler({ ...appContext, ...granted })
+  );
 };
 
 export const pathnameOf = (url: string): string => {

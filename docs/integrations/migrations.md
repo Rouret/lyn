@@ -46,6 +46,7 @@ on every deploy. See [Production](../guides/production.md#migrations).
 | `lyn db migrate` | Applies the pending migrations to `DATABASE_URL` |
 | `lyn db studio` | Opens [Drizzle Studio](https://orm.drizzle.team/drizzle-studio/overview) on `DATABASE_URL` |
 | `lyn auth generate` | Writes the tables your [auth](auth.md#setup) needs to `src/db/auth-schema.ts` |
+| `lyn auth promote <email> [role]` | Gives a user a [role](auth.md#roles) in `DATABASE_URL` |
 
 `migrate` and `studio` read `DATABASE_URL`. Bun loads it from your `.env`
 files.

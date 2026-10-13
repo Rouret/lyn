@@ -5,6 +5,8 @@ import z from "zod";
 import * as databaseSchema from "test/fixtures/schema";
 import * as authSchema from "test/fixtures/auth-schema";
 import { defineAuth, twoFactor } from "#lyn/auth";
+import * as fullAuthSchema from "test/fixtures/auth-full-schema";
+import { fullAuthConfig } from "test/fixtures/auth-full";
 
 const withAuthEnv = <T>(build: () => T): T => {
   Bun.env.BETTER_AUTH_SECRET = "k3dP9vQ2xL7mN4wR8tY1zB6cF5hJ0sAa";
@@ -196,4 +198,49 @@ it("leaves auth out of apps without auth", () => {
     // @ts-expect-error app.auth is unusable without auth
     app.auth.api;
   }).toThrow();
+});
+
+it("types role and permission guards from the enabled plugins", () => {
+  const buildApp = () =>
+    withAuthEnv(
+      () =>
+        new Lyn({
+          ...TEST_LYN_CONFIG,
+          database: { schema: fullAuthSchema, url: "postgres://lyn:lyn@127.0.0.1:1/lyn" },
+          auth: defineAuth(fullAuthConfig),
+        })
+    )
+      .delete(
+        "/orgs/:id",
+        ({ organizationId, user, session }) => {
+          organizationId satisfies string;
+          user.role satisfies string | null | undefined;
+          session.activeOrganizationId satisfies string | null | undefined;
+          return { organizationId };
+        },
+        {
+          params: z.object({ id: z.string() }),
+          auth: { permission: { organization: ["delete"] }, organization: { param: "id" } },
+        }
+      )
+      .get("/admin", ({ user }) => ({ banned: user.banned }), { auth: { role: "admin" } })
+      // @ts-expect-error the organization id must come from a declared param
+      .get("/orgs/:id", () => "x", { auth: { permission: {}, organization: { param: "nope" } } });
+
+  const withoutPlugins = () =>
+    withAuthEnv(
+      () =>
+        new Lyn({
+          ...TEST_LYN_CONFIG,
+          database: { schema: fullAuthSchema, url: "postgres://lyn:lyn@127.0.0.1:1/lyn" },
+          auth: defineAuth({ emailAndPassword: true }),
+        })
+    )
+      // @ts-expect-error role guards need admin
+      .get("/admin", () => "x", { auth: { role: "admin" } })
+      // @ts-expect-error permission guards need organization
+      .get("/org", () => "x", { auth: { permission: {}, organization: "active" } });
+
+  expect(buildApp).not.toThrow();
+  expect(withoutPlugins).not.toThrow();
 });

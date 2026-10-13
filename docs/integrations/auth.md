@@ -53,6 +53,7 @@ BETTER_AUTH_URL=http://localhost:3000 # the public URL of this API
 | `BETTER_AUTH_SECRET` | At least 32 characters. Signs cookies and tokens: never commit it. |
 | `BETTER_AUTH_URL` | The URL clients reach the API on. `https` outside development. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Optional. Extra trusted origins, comma-separated. |
+| `BETTER_AUTH_SECRETS` | Optional. Rotates the secret, see [Rotating the secret](#rotating-the-secret). |
 
 They are checked with your other
 [environment variables](../configuration/environment-variables.md), in
@@ -112,6 +113,53 @@ fine). Change the prefix with `basePath`.
 CORS, the [rate limit](../configuration/rate-limiting.md), the `Host`
 check and the request log apply to these endpoints like to any route.
 
+## Sign-in methods
+
+Turn on the methods your app offers. Each one is `true`, or an options
+object where shown:
+
+```ts
+defineAuth({
+  emailAndPassword: true,
+  social: { google: true, github: { scope: ["read:user"] }, apple: true },
+  magicLink: true,
+  emailOtp: true,
+  twoFactor: true,
+  passkey: true,
+  bearer: true,
+  rejectBreachedPasswords: true,
+  email: { send: sendEmail },
+});
+```
+
+Run `lyn auth generate`, then migrate, after turning one on: most add
+tables or columns.
+
+| Option | Adds |
+| --- | --- |
+| `social` | OAuth sign-in. `clientId` and `clientSecret` come from `<PROVIDER>_CLIENT_ID` and `<PROVIDER>_CLIENT_SECRET` (`GOOGLE_CLIENT_ID`…), checked with your other variables, unless you pass them |
+| `magicLink` | `POST /api/auth/sign-in/magic-link` emails a sign-in link |
+| `emailOtp` | `POST /api/auth/email-otp/send-verification-otp` emails a 6-digit code, `POST /api/auth/sign-in/email-otp` signs in with it |
+| `twoFactor` | TOTP (your `appName` is the issuer), backup codes and email codes as a second step |
+| `passkey` | WebAuthn passkeys for the host of `BETTER_AUTH_URL` |
+| `bearer` | `Authorization: Bearer <token>` for mobile apps and CLIs. Sign-in returns the token in the `set-auth-token` header |
+| `rejectBreachedPasswords` | Refuses passwords found in public breaches, through [Have I Been Pwned](https://haveibeenpwned.com/API/v3#PwnedPasswords). Only the first 5 characters of the password's SHA-1 leave your server |
+
+### Linking accounts
+
+When someone signs in with a provider using an email that already has an
+account, the two are linked only if both sides proved the email: the
+provider says it is verified, and the existing account verified it too.
+An attacker who signs up first with someone else's email can't take over
+their account that way.
+
+Microsoft (Entra ID) lets tenant admins set any email, so a Microsoft
+sign-in never counts as a verified email unless the `xms_edov` claim
+says so.
+
+`accountLinking.trustedProvidersWithoutVerifiedEmail` links even without
+the provider's proof. Only use it for providers you control.
+
 ## Protecting routes
 
 Add `auth` to the validation object of a route:
@@ -147,11 +195,76 @@ be `BETTER_AUTH_URL` or one of `trustedOrigins`, or the browser must send
 - `auth: "optional"` ignores the session (`user` is `null`).
 
 Clients that are not browsers send neither header and are let through.
+Sessions from a bearer token or an API key are not cookies: they skip
+this check.
 
 ::: warning
 Only routes with `auth` get this check. A route that reads the session
 itself with `auth.api.getSession()` must protect its writes on its own.
 :::
+
+### Roles
+
+With `admin: true`, users have a `role` (`"user"` by default), and
+`{ auth: { role } }` refuses the others with `403 FORBIDDEN`:
+
+```ts
+.get("/admin/users", ({ db }) => listUsers(db), { auth: { role: "admin" } })
+```
+
+Give the first admin their role from the command line:
+
+```bash
+bunx lyn auth promote ada@acme.com          # role "admin"
+bunx lyn auth promote bob@acme.com editor
+```
+
+After that, admins manage roles, bans and impersonation through
+[better-auth's admin endpoints](https://www.better-auth.com/docs/plugins/admin).
+
+### Organizations
+
+With `organization`, users create organizations, invite members and give
+them roles (`owner`, `admin`, `member`). A permission guard checks the
+member's role in one organization:
+
+```ts
+.delete("/orgs/:id/projects", ({ organizationId, db }) => deleteProjects(db, organizationId), {
+  params: z.object({ id: z.string() }),
+  auth: {
+    permission: { organization: ["delete"] },
+    organization: { param: "id" },
+  },
+})
+```
+
+`organization` says where the id is: `"active"` (the session's active
+organization), `{ param }`, `{ query }` or `{ body }`. TypeScript only
+accepts keys of your schemas. The handler gets the checked id as
+`organizationId`.
+
+| Caller | Answer |
+| --- | --- |
+| no session | `401 UNAUTHORIZED` |
+| not a member of that organization | `404 NOT_FOUND`, the same as a missing route, so ids can't be probed |
+| member without the permission | `403 FORBIDDEN` |
+
+Invitations are emailed when you give the page of your front end that
+accepts them:
+
+```ts
+defineAuth({ organization: { invitationURL: "https://app.acme.com/invite" } }); // ?id=… is appended
+```
+
+Role and permission guards always read the database, even with
+`session.cacheSeconds`.
+
+### API keys
+
+With `apiKey: true`, users create keys through
+[better-auth's endpoints](https://www.better-auth.com/docs/plugins/api-key),
+and a request with an `x-api-key` header acts as the key's owner on every
+guarded route.
 
 ## Calling better-auth in handlers
 
@@ -212,17 +325,47 @@ export const sendEmail = async ({ to, subject, text, html }: AuthEmail) => {
 
 | Field | |
 | --- | --- |
-| `kind` | `"verify-email"`, `"reset-password"`, `"change-email"` or `"delete-account"` |
+| `kind` | `"verify-email"`, `"reset-password"`, `"magic-link"`, `"email-otp"`, `"change-email"`, `"delete-account"` or `"organization-invitation"` |
 | `to`, `subject` | The subject has no line breaks |
-| `text`, `html` | In English. Every value in `html` is escaped |
-| `url` | The link to follow |
+| `text`, `html` | Every value in `html` is escaped |
+| `url` | The link to follow, for every kind but `email-otp` |
+| `otp` | The code, for `email-otp` |
 
 Emails are sent in the background: the response doesn't wait, and
 `stop()` waits up to 10 seconds for the ones still pending. A failed
 send is logged, without the link.
 
 In development, without `email.send`, emails are logged instead, link
-included, so you can click it. Elsewhere `email.send` is required.
+or code included. Elsewhere `email.send` is required.
+
+### Language and your own emails
+
+The built-in emails exist in English and French:
+
+```ts
+email: { send: sendEmail, locale: "fr" }
+```
+
+Replace any of them with `templates`. A template receives the values and
+the request, to read `Accept-Language`. Build `html` with the `html` tag,
+which escapes every value; without `html`, it is made from `text`:
+
+```ts
+import { defineAuth, html } from "@rouret/lyn/auth";
+
+defineAuth({
+  email: {
+    send: sendEmail,
+    templates: {
+      "magic-link": ({ appName, url, expiresInMinutes, request }) => ({
+        subject: `Sign in to ${appName}`,
+        text: `Sign in: ${url} (valid ${expiresInMinutes} minutes)`,
+        html: html`<a href="${url}">Sign in to ${appName}</a>`,
+      }),
+    },
+  },
+});
+```
 
 ## Options
 
@@ -255,6 +398,13 @@ defineAuth({
   email: { send: sendEmail },
   hooks: {},                      // better-auth hooks
   databaseHooks: {},              // better-auth database hooks
+  social: {},                     // see Sign-in methods
+  organization: { invitationURL: "https://app.acme.com/invite" },
+  admin: true,
+  apiKey: true,
+  jwt: true,                      // JWKS at /api/auth/jwks, JWTs for other services
+  accountLinking: { trustedProvidersWithoutVerifiedEmail: [] },
+  rateLimitStorage: "memory",     // or "database", shared by every instance
   plugins: [],                    // better-auth plugins, see below
   auditLog: true,                 // default
   cookieDomain: undefined,        // share cookies with subdomains
@@ -273,14 +423,15 @@ defineAuth({
 
 ### Plugins
 
-`plugins` takes any [better-auth plugin](https://www.better-auth.com/docs/concepts/plugins),
+For anything the options above don't cover, `plugins` takes any
+[better-auth plugin](https://www.better-auth.com/docs/concepts/plugins),
 imported from `@rouret/lyn/auth`. Their fields are typed on `user` and
 `session`:
 
 ```ts
-import { defineAuth, twoFactor } from "@rouret/lyn/auth";
+import { defineAuth, username } from "@rouret/lyn/auth";
 
-export const authConfig = defineAuth({ emailAndPassword: true, plugins: [twoFactor()] });
+export const authConfig = defineAuth({ emailAndPassword: true, plugins: [username()] });
 ```
 
 Lyn sets no defaults for them. Run `lyn auth generate` after adding one.
@@ -296,7 +447,8 @@ refuses to start.
 | Password reset | link valid 30 minutes, signs out every session |
 | Sign-up | an existing email gets the same answer as a new one |
 | Cookies | `HttpOnly`, `SameSite=Lax`, `Secure` outside development |
-| Rate limits | sign-in 5 per minute, sign-up, password reset and verification emails 3 per minute, 100 per 10 seconds otherwise; per client IP |
+| Rate limits | sign-in and second factor 5 per minute; sign-up, password reset, magic links, codes and verification emails 3 per minute; 100 per 10 seconds otherwise; per client IP |
+| OAuth tokens | encrypted in the database |
 | Ids | UUIDs |
 | Logs | sign-up, sign-in, sign-out, reset and revocations, with ids only. Auth requests are logged as `/api/auth/*`: some paths hold a token |
 
@@ -322,6 +474,18 @@ other `NODE_ENV` (`production`, `staging`, a typo) is strict:
 With auth, [`cors`](../configuration/cors.md) needs `credentials: true`
 and a list of origins (`"*"` is refused). CORS is not trust: list your
 front end in `trustedOrigins` too, or sign-in from it is refused.
+
+## Rotating the secret
+
+To change `BETTER_AUTH_SECRET` without signing everyone out, list the
+secrets in `BETTER_AUTH_SECRETS`, newest first, each with a version:
+
+```bash
+BETTER_AUTH_SECRETS=2:<new secret>,1:<old secret>
+```
+
+New data uses the first one; data from the older ones still reads. Each
+needs 32 characters. Keep `BETTER_AUTH_SECRET` set too.
 
 ## Front end
 
@@ -374,16 +538,16 @@ defineAuth({ emailAndPassword: true, email: { send: async (email) => void emails
 - Set [`server.clientIp`](../essentials/server.md#client-ip): behind a
   proxy, every client would otherwise share the proxy's rate limit.
 - The rate limits are in memory, per process: with several instances,
-  each one counts on its own.
+  each one counts on its own. Set `rateLimitStorage: "database"` to share
+  them.
 - Query strings never reach Lyn's logs, but your proxy's access logs
   may hold reset links: keep them private.
 - A sign-up can complete after the client got a `408`; a retry then gets
   the generic duplicate answer.
 
 ::: info Not supported yet
-- Social sign-in, magic links, email codes, two-factor and passkeys with
-  Lyn's defaults (reachable today through `plugins`, without them).
-- Role and permission guards, organizations, API keys.
-- Translated or custom email templates.
-- A shared rate-limit store for several instances.
+- Redis as rate-limit storage.
+- Acting as an OAuth or OpenID provider, enterprise SSO (reachable through
+  `plugins`, without Lyn's defaults).
+- Built-in emails in languages other than English and French.
 :::

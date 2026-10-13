@@ -8,7 +8,7 @@ explains it.
 ```ts
 import { Lyn, z, logger, LynEnvError, LynDatabaseError, LynAuthError } from "@rouret/lyn";
 import { pgTable, text, eq, sql /* … */ } from "@rouret/lyn/db";
-import { defineAuth, type AuthEmail /* better-auth plugins */ } from "@rouret/lyn/auth";
+import { defineAuth, html, type AuthEmail /* better-auth plugins */ } from "@rouret/lyn/auth";
 import { defineConfig } from "@rouret/lyn/config";
 ```
 
@@ -21,7 +21,7 @@ import { defineConfig } from "@rouret/lyn/config";
 | `LynDatabaseError` | Thrown by `listen()` when the database is unreachable · [Database](../integrations/database.md#startup-and-shutdown) |
 | `LynAuthError` | Thrown by `new Lyn()` or `listen()` on an invalid auth setup · [Authentication](../integrations/auth.md) |
 | `@rouret/lyn/db` | Everything from `drizzle-orm` and `drizzle-orm/pg-core` · [Database](../integrations/database.md) |
-| `@rouret/lyn/auth` | `defineAuth`, the `AuthEmail` type, `createAuthMiddleware`, `APIError` and every `better-auth/plugins` export · [Authentication](../integrations/auth.md) |
+| `@rouret/lyn/auth` | `defineAuth`, `html`, `renderAuthEmail`, the email types, `createAuthMiddleware`, `APIError`, `apiKey`, `passkey` and every `better-auth/plugins` export · [Authentication](../integrations/auth.md) |
 | `@rouret/lyn/config` | `defineConfig` for an optional `lyn.config.ts` · [Migrations](../integrations/migrations.md#other-paths) |
 
 ## `new Lyn(config?)`
@@ -53,7 +53,7 @@ app.delete(path, handler, validation?)
 
 Each returns the app, for chaining. `validation` is
 `{ body?, params?, query?, auth? }`, with no `body` on `get`. `auth` is
-`true` or `"optional"`, see [Protecting routes](../integrations/auth.md#protecting-routes).
+`true`, `"optional"`, `{ role }` or `{ permission, organization }`, see [Protecting routes](../integrations/auth.md#protecting-routes).
 See [Routing](../essentials/routing.md) and [Validation](../essentials/validation.md).
 
 ## Handler context
@@ -69,6 +69,7 @@ See [Routing](../essentials/routing.md) and [Validation](../essentials/validatio
 | `db` | Typed Drizzle instance, when a database is configured |
 | `auth` | better-auth instance, when auth is configured |
 | `user`, `session` | Signed-in user and session, on routes with `auth` |
+| `organizationId` | Checked organization id, on routes with a permission guard |
 
 See [Handlers](../essentials/handlers.md).
 
@@ -98,5 +99,6 @@ See [Errors](../essentials/errors.md#error-codes).
 | `lyn db migrate` | Applies the pending migrations to `DATABASE_URL`. |
 | `lyn db studio` | Opens Drizzle Studio on `DATABASE_URL`. |
 | `lyn auth generate` | Writes the tables your auth config needs. · [Authentication](../integrations/auth.md#setup) |
+| `lyn auth promote <email> [role]` | Gives a user a role, `admin` by default. · [Roles](../integrations/auth.md#roles) |
 
 See [Migrations](../integrations/migrations.md).

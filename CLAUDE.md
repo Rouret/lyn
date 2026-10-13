@@ -80,13 +80,16 @@ src/
   index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, LynEnvError, LynDatabaseError, LynAuthError
   auth.ts      public `@rouret/lyn/auth` entry, the ONLY module importing better-auth at run time: defineAuth (compiles
                Lyn's config into BetterAuthOptions with the pinned defaults, schema check, email queue, audit plugin),
-               renderAuthEmail, re-exports better-auth/plugins, createAuthMiddleware, APIError
+               sign-in methods and plugins with Lyn defaults (social, magicLink, emailOtp, bearer, twoFactor, organization,
+               admin, apiKey, passkey, jwt), re-exports better-auth/plugins, createAuthMiddleware, APIError
+  auth-email.ts  built-in auth emails (en, fr), `templates`, the `html` escaping tag, renderAuthEmail, the tracked email queue
   config.ts    public `@rouret/lyn/config` entry: defineConfig + LynCliConfig (lyn.config.ts for the CLI)
   cli/
     index.ts     `lyn` bin (package.json "bin"): parses `lyn db <generate|migrate|studio>`, sets process.exitCode
     exit-code.ts EXIT_CODE (SUCCESS, FAILURE)
     db.ts        generate / studio → drizzle-kit (temp config, URL read from env), migrate → src/migrations.ts
-    auth.ts      `lyn auth generate`: imports the project's src/auth.ts, renderAuthSchema(definition.tables()) → src/db/auth-schema.ts
+    auth.ts      `lyn auth generate`: imports the project's src/auth.ts, renderAuthSchema(definition.tables()) → src/db/auth-schema.ts;
+                 `lyn auth promote <email> [role]`: sets user.role through DATABASE_URL (the first admin)
   project-config.ts  loadDatabasePaths / loadAuthPaths: optional lyn.config.ts (cwd), defaults src/db/schema.ts, drizzle/,
                src/auth.ts, src/db/auth-schema.ts (CLI + migrateOnStart)
   client-ip.ts createClientIpResolver: server.clientIp ("socket" | x-forwarded-for + hops | single-value header)
@@ -218,7 +221,8 @@ handleRequestLifecycle
        params → parseParams: coerce per field, safeParse                       → VALIDATION
        query  → parseQuery: coerce per field, safeParse (empty query allowed)  → VALIDATION
        auth   → only when validation.auth is set: feature.authenticate BEFORE body/params/query (401 / 403 CSRF),
-                its context (user, session) merged into the handler's
+                its context (user, session) merged into the handler's; { role } / { permission } guards then run
+                feature.authorize AFTER validation (403, or 404 for non-members), adding organizationId
        return handler(context)   (408 after server.requestTimeoutMs, default 30s, which also aborts ctx.signal;
                                   the timer is armed only when the body is read or the handler returns a promise:
                                   a timer cannot interrupt synchronous code anyway. ctx.signal is a getter that
@@ -332,6 +336,22 @@ Users only see `new Lyn({ … })` options.
   forwards its `Set-Cookie` (also on 401), and refuses cookie-authenticated
   POST/PUT/DELETE from an untrusted origin (403 `CSRF`, or no session with
   `"optional"`). Requests on the auth prefix are logged as `basePath/*`.
+- `defineAuth` also declares `env` (OAuth credentials, `<PROVIDER>_CLIENT_ID`
+  / `_CLIENT_SECRET` unless given), parsed with the rest; `BETTER_AUTH_SECRETS`
+  is parsed and passed as `secrets`, since better-auth would read it anyway.
+  Microsoft's `mapProfileToUser` is wrapped so `emailVerified` follows
+  `xms_edov` only. Plugin types reach `$Infer` through `Enabled<…>`
+  tuples; generic plugins need an instantiation (`admin<{}>`,
+  `DefaultOrganizationPlugin<{}>`), or their fields are lost.
+- Guards: the definition carries a phantom `__guardKinds: { kinds: "role" |
+  "permission" }` (wrapped: inferring from an optional `never` yields the
+  constraint). `GuardOf<TAuth, ValidatedInput<…>>` is the `TGuard`
+  constraint, so `organization: { param }` keys are checked against the
+  route's schemas. The source can't be a function: the handler is typed
+  before `validation`, so a context-sensitive callback would never be
+  inferred.
+- With an API key, `getSession({ returnHeaders: true })` returns
+  `headers: undefined`.
 - `APIError`s thrown in handlers are detected by duck typing (`name`,
   string `status`, `statusCode`) → `LynError`, or a 302 `Response` for
   `status === "FOUND"`.
@@ -442,10 +462,10 @@ change ships with `@ts-expect-error` / `satisfies` cases in
   first one. It also exits with 0 when it crashes.
 - `lyn db migrate` uses `drizzle-orm/bun-sql/migrator` directly.
 - `lyn auth generate` writes `pgTable`s from `getAuthTables` (through
-  `definition.tables()`, so the CLI imports no better-auth itself). Field
-  functions are mapped by what they return (a `Date` → `.defaultNow()` /
-  `.$onUpdate(() => new Date())`); anything else is an error naming the
-  field. `test/auth-config.test.ts` checks a generated file passes the
+  `definition.tables()`, so the CLI imports no better-auth itself).
+  better-auth applies `defaultValue` / `onUpdate` functions itself; one
+  returning a `Date` also becomes `.defaultNow()` /
+  `.$onUpdate(() => new Date())`, others write no database default. `test/auth-config.test.ts` checks a generated file passes the
   construction-time schema check.
 - `DATABASE_URL` is read through `parseEnvs` (same `LynEnvError` format);
   Bun loads `.env` from the cwd.
@@ -640,7 +660,7 @@ the bad ones, and check that the good ones are still true.
 
 Done: routes, lifecycle, body/params/query validation, logger, env vars,
 CORS, Postgres with Drizzle, documentation, CLI and migrations, example
-project, publish to npm, auth phase 1 (email + password, sessions,
-guards).
-Todo: auth phase 2+ (social, magic link, two-factor, organizations, roles),
-security checklist.
+project, publish to npm, auth (email + password, social, magic link,
+email codes, two-factor, passkeys, bearer, roles, organizations, API keys,
+JWT).
+Todo: Redis rate-limit storage for auth, security checklist.

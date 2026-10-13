@@ -2,37 +2,26 @@ import { defineAuth, type AuthConfig, type AuthEmail, type BetterAuthPlugin } fr
 import { Lyn, z } from "#lyn/index";
 import { afterAll, afterEach, beforeAll, describe, expect, it, setSystemTime, spyOn } from "bun:test";
 import { SQL } from "bun";
-import { generateDrizzleJson, generateMigration } from "drizzle-kit/api";
+import {
+  AUTH_ENV,
+  authRequest,
+  BASE_URL,
+  createTables,
+  dropTables,
+  flushEmails,
+  PASSWORD,
+  pathOf,
+  signIn,
+  signUpVerified,
+  TEST_DATABASE_URL,
+  uniqueEmail,
+  uniqueIp,
+  withEnv,
+} from "test/auth-helpers";
 import { TEST_LYN_CONFIG } from "test/constantsTest";
 import * as authSchema from "test/fixtures/auth-schema";
 
-const TEST_DATABASE_URL = Bun.env.TEST_DATABASE_URL;
 const UNREACHABLE_DATABASE_URL = "postgres://lyn:lyn@127.0.0.1:1/lyn";
-const BASE_URL = "http://localhost:3000";
-const AUTH_ENV = {
-  BETTER_AUTH_SECRET: "k3dP9vQ2xL7mN4wR8tY1zB6cF5hJ0sAa",
-  BETTER_AUTH_URL: BASE_URL,
-};
-const PASSWORD = "correct horse battery staple";
-const AUTH_TABLES = ["verification", "account", "session", "user"];
-
-let nextIp = 1;
-const uniqueIp = () => `203.0.113.${nextIp++}`;
-let nextEmail = 1;
-const uniqueEmail = () => `user${nextEmail++}-${crypto.randomUUID()}@example.com`;
-
-const withEnv = <T>(values: Record<string, string>, run: () => T): T => {
-  const previous = Object.fromEntries(Object.keys(values).map((name) => [name, Bun.env[name]]));
-  Object.assign(Bun.env, values);
-  try {
-    return run();
-  } finally {
-    for (const [name, value] of Object.entries(previous)) {
-      if (value === undefined) delete Bun.env[name];
-      else Bun.env[name] = value;
-    }
-  }
-};
 
 const runningApps: { stop: () => Promise<void> }[] = [];
 
@@ -62,77 +51,17 @@ const createAuthApp = (authConfig: Partial<AuthConfig> = {}, url = TEST_DATABASE
   return { app, emails };
 };
 
-type App = ReturnType<typeof createAuthApp>["app"];
-
-const authRequest = (
-  app: App,
-  path: string,
-  { body, cookie, ip = uniqueIp(), headers = {} }: {
-    body?: unknown;
-    cookie?: string;
-    ip?: string;
-    headers?: Record<string, string>;
-  } = {}
-) =>
-  app.handle(
-    new Request(`${BASE_URL}${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: {
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-        ...(cookie ? { cookie } : {}),
-        ...headers,
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
-    { ip }
-  );
-
-const cookieOf = (response: Response) =>
-  response.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
-
-const flushEmails = () => Bun.sleep(10);
-
-const signUpVerified = async (app: App, emails: AuthEmail[], email = uniqueEmail()) => {
-  await authRequest(app, "/api/auth/sign-up/email", { body: { email, password: PASSWORD, name: "Ada" } });
-  await flushEmails();
-  const verification = emails.find((sent) => sent.to === email && sent.kind === "verify-email");
-  await authRequest(app, new URL(verification!.url).pathname + new URL(verification!.url).search);
-  return email;
-};
-
-const signIn = async (app: App, email: string, ip = uniqueIp()) => {
-  const response = await authRequest(app, "/api/auth/sign-in/email", {
-    body: { email, password: PASSWORD },
-    ip,
-  });
-  return { response, cookie: cookieOf(response) };
-};
-
 describe.skipIf(!TEST_DATABASE_URL)("auth (Postgres)", () => {
   const sql = new SQL(TEST_DATABASE_URL ?? "");
 
-  const dropAuthTables = async () => {
-    for (const table of AUTH_TABLES) await sql.unsafe(`drop table if exists "${table}" cascade`);
-  };
-
-  beforeAll(async () => {
-    await dropAuthTables();
-    const statements = await generateMigration(
-      generateDrizzleJson({}),
-      generateDrizzleJson(authSchema, undefined, undefined, "snake_case")
-    );
-    for (const statement of statements) await sql.unsafe(statement);
-  });
+  beforeAll(() => createTables(sql, authSchema));
 
   afterEach(async () => {
     for (const app of runningApps.splice(0)) await app.stop();
   });
 
   afterAll(async () => {
-    await dropAuthTables();
+    await dropTables(sql, authSchema);
     await sql.close();
   });
 
@@ -149,9 +78,8 @@ describe.skipIf(!TEST_DATABASE_URL)("auth (Postgres)", () => {
     await flushEmails();
     const verification = emails.find((sent) => sent.to === email);
     expect(verification?.kind).toBe("verify-email");
-    expect(verification?.html).toContain(verification!.url.replaceAll("&", "&amp;"));
-    const verifyUrl = new URL(verification!.url);
-    await authRequest(app, verifyUrl.pathname + verifyUrl.search);
+    expect(verification?.html).toContain(verification!.url!.replaceAll("&", "&amp;"));
+    await authRequest(app, pathOf(verification!.url!));
 
     const { response, cookie } = await signIn(app, email);
     expect(response.status).toBe(200);
@@ -215,7 +143,7 @@ describe.skipIf(!TEST_DATABASE_URL)("auth (Postgres)", () => {
     });
     await flushEmails();
     const reset = emails.find((sent) => sent.to === email && sent.kind === "reset-password");
-    const token = new URL(reset!.url).pathname.split("/").at(-1);
+    const token = new URL(reset!.url!).pathname.split("/").at(-1);
     const resetResponse = await authRequest(app, "/api/auth/reset-password", {
       body: { newPassword: "another long passphrase", token },
     });

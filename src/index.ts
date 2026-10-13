@@ -21,7 +21,6 @@ import {
   NO_AUTH_MESSAGE,
   type AuthContext,
   type AuthOf,
-  type Authenticate,
   type GuardContext,
   type GuardOf,
   type LynAuthDefinition,
@@ -39,6 +38,7 @@ import {
   isPromiseLike,
   pathnameOf,
   resolveRequestTimeoutMs,
+  type RouteGuards,
 } from "#lyn/request";
 import { InternalServerError, isLynError } from "#lyn/error";
 import {
@@ -60,6 +60,7 @@ import type {
   RouteHandler,
   RoutePath,
   Validation,
+  ValidatedInput,
 } from "#lyn/types";
 import type { Server } from "bun";
 import z from "zod";
@@ -97,7 +98,7 @@ type AuthNeedsDatabase<TAuth> = [TAuth] extends [undefined] ? {} : { database: o
 class Lyn<
   TEnvConfig extends EnvConfig = {},
   TSchema extends DatabaseSchema | undefined = undefined,
-  TAuth extends LynAuthDefinition<any> | undefined = undefined
+  TAuth extends LynAuthDefinition<any, any> | undefined = undefined
 > {
   private router = createRouter();
   private server: Server<unknown> | null = null;
@@ -106,7 +107,7 @@ class Lyn<
   private config: LynConfig<TEnvConfig, TSchema, TAuth>;
   private readonly features: Feature[];
   private readonly reservedPrefixes: string[];
-  private readonly authenticate: Authenticate | undefined;
+  private readonly guards: RouteGuards | undefined;
   private readonly hasRequestGuards: boolean;
   private readonly appContext: Record<string, unknown>;
   private readonly allowedHosts: ReadonlySet<string>;
@@ -153,7 +154,11 @@ class Lyn<
       return feature;
     });
     this.hasRequestGuards = this.features.some((feature) => feature.onRequest);
-    this.authenticate = this.features.find((feature) => feature.authenticate)?.authenticate;
+    const guardFeature = this.features.find((feature) => feature.authenticate);
+    this.guards = guardFeature && {
+      authenticate: guardFeature.authenticate!,
+      authorize: guardFeature.authorize,
+    };
     this.reservedPrefixes = this.features.flatMap((feature) => feature.reservedPrefixes ?? []);
     for (const route of this.features.flatMap((feature) => feature.routes ?? []))
       this.router.add(route);
@@ -180,7 +185,7 @@ class Lyn<
   get<
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema>> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
@@ -199,7 +204,7 @@ class Lyn<
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema>> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
@@ -218,7 +223,7 @@ class Lyn<
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema>> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
@@ -237,7 +242,7 @@ class Lyn<
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema>> = undefined
   >(
     path: RoutePath,
     handler: RouteHandler<
@@ -256,7 +261,7 @@ class Lyn<
     const reservedBy = this.reservedPrefixes.find((prefix) => isUnderPrefix(route.path, prefix));
     if (reservedBy)
       throw new Error(`Route path ${route.path} is reserved: ${reservedBy} belongs to auth`);
-    if (route.validation?.auth !== undefined && !this.authenticate)
+    if (route.validation?.auth !== undefined && !this.guards)
       throw new LynAuthError(
         `Route ${route.method} ${route.path} declares auth, but no auth is configured: pass auth to new Lyn()`
       );
@@ -337,7 +342,7 @@ class Lyn<
         log: requestLogger,
         requestId,
         appContext: this.appContext,
-        authenticate: this.authenticate,
+        guards: this.guards,
         client,
         mapError: this.mapError,
         maxBodyBytes: this.maxBodyBytes,

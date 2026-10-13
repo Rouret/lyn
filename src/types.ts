@@ -23,7 +23,7 @@ export type LynSupportedMethods = keyof typeof LYN_SUPPORTED_METHODS;
 export type LynConfig<
   TEnvConfig extends EnvConfig = {},
   TSchema extends DatabaseSchema | undefined = undefined,
-  TAuth extends LynAuthDefinition<any> | undefined = undefined
+  TAuth extends LynAuthDefinition<any, any> | undefined = undefined
 > = {
   /**
    * Environment variables to load and check at startup, in addition to
@@ -122,6 +122,13 @@ export type SetDefinition = {
 export type AnySchema = ZodType<any, any, any>;
 export type PotentialAnySchema = AnySchema | undefined;
 
+/** The validated inputs of a request, as role and permission guards see them. */
+export type ValidatedInput<
+  TBodySchema extends PotentialAnySchema,
+  TParamsSchema extends ParamsSchema,
+  TQuerySchema extends QuerySchema
+> = BodyContext<TBodySchema> & ParamsContext<TParamsSchema> & QueryContext<TQuerySchema>;
+
 export type BodyContext<TSchema extends PotentialAnySchema> =
   TSchema extends AnySchema
     ? {
@@ -193,6 +200,8 @@ export type Validation<
   /**
    * `true`: `401` without a session, `ctx.user` and `ctx.session` are set.
    * `"optional"`: they are `null` without a session.
+   * `{ role }` (admin): `403` without the role.
+   * `{ permission, organization }`: `404` for non-members, `403` without the permission.
    */
   auth?: TGuard;
 };
