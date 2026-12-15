@@ -18,7 +18,8 @@ verified_sha: pending
 - AC-2 `.default()` fields are coerced like the field they wrap: `?page=2` on `z.number().default(1)` gives `2`, a missing `page` gives `1`.
 - AC-3 A query field `z.array(z.string() | z.number() | z.boolean() | z.enum | format)` reads every repeated value as an array, each coerced: `?ids=1&ids=2` gives `[1, 2]`, `?tags=coast` gives `["coast"]`, a missing field is absent (or its default).
 - AC-4 A params field may be `z.string()`, `z.number()`, `z.enum` or a string format; an invalid value (bad uuid, value outside the enum) answers 400 `VALIDATION`.
-- AC-5 Types still refuse objects, nested arrays and non-primitive fields in query and params.
+- AC-5 Types still refuse objects, nested arrays, transforms, stacked wrappers (`.default()` over `.optional()`) and arrays of optional elements in query and params.
+- AC-6 The OpenAPI document reflects these schemas: a `.default()` query field is not required and carries its `default`, an array query field is documented as an array, a `.optional()` field stays not required, and a params field documents its enum or format.
 
 ## Steering
 1. `app.handle(new Request(...))` on an app built with `TEST_LYN_CONFIG` (verified)
