@@ -309,11 +309,31 @@ const settingsOf = <T extends object>(value: true | T | undefined): T | undefine
 
 const emailAndPasswordSettings = (config: AuthConfig) => settingsOf(config.emailAndPassword);
 
-const apiKeySettings = (config: AuthConfig): ApiKeyConfigurationOptions | undefined =>
-  config.apiKey && { enableSessionForAPIKeys: true, ...settingsOf(config.apiKey) };
+// Allowlist, not a spread: an untyped caller could otherwise unpin key hashing or sessions.
+const apiKeySettings = (
+  config: AuthConfig
+): (ApiKeyConfigurationOptions & ApiKeyOptions) | undefined => {
+  if (!config.apiKey) return undefined;
+  const settings = settingsOf(config.apiKey);
+  return {
+    enableSessionForAPIKeys: true,
+    apiKeyHeaders: settings?.apiKeyHeaders,
+    schema: settings?.schema,
+  };
+};
 
 const apiKeyHeadersOf = (config: AuthConfig): string[] =>
   config.apiKey ? [settingsOf(config.apiKey)?.apiKeyHeaders ?? DEFAULT_API_KEY_HEADER].flat() : [];
+
+const isHeaderName = (header: unknown) => typeof header === "string" && header.trim() !== "";
+
+const assertApiKeyHeaders = (config: AuthConfig) => {
+  const headers: unknown[] = apiKeyHeadersOf(config);
+  if (config.apiKey && (headers.length === 0 || !headers.every(isHeaderName)))
+    throw new LynAuthError(
+      "auth apiKey.apiKeyHeaders must be a header name or a non-empty list of header names"
+    );
+};
 
 const requestOf = (context?: { request?: Request }) => context?.request;
 
@@ -597,6 +617,7 @@ export const defineAuth = <const TConfig extends AuthConfig>(
 ): AuthDefinition<TConfig> => {
   const basePath = config.basePath ?? DEFAULT_BASE_PATH;
   assertBasePath(basePath);
+  assertApiKeyHeaders(config);
 
   return {
     basePath,
