@@ -1,0 +1,32 @@
+---
+id: USAGE
+from: []
+paths: [test/usage, test/types.test.ts, CLAUDE.md, CONTRIBUTING.md]
+verify: NODE_ENV=lyn-test bun test test/usage test/types.test.ts
+---
+# Usage scenarios and HTTP conformance
+
+## Sub-features
+- Usage scenarios: code written as a user would, through the public entries only (LYN-18)
+- HTTP conformance table (RFC 9110) on a typical app (LYN-18)
+- Positive type matrix of common zod schemas (LYN-18)
+
+## Access
+Test suites only: `test/usage/` and `test/types.test.ts`. No public API.
+
+## Criteria
+- AC-1 `test/usage/` holds one file per profile (POC CRUD, SaaS with auth and organizations, public API with OpenAPI); they import only `@rouret/lyn`, `@rouret/lyn/db`, `@rouret/lyn/auth` and `testing/utilsTest.ts`, never `#lyn/*` or `src/`.
+- AC-2 An HTTP conformance table runs on a typical app: GET, POST, PUT, DELETE statuses, 404, 405 with `Allow`, OPTIONS 204 with `Allow`, 204 without a body, `Content-Type` of success and error bodies, HEAD.
+- AC-3 Every gap found by the 2026-12-15 audit is a `test.failing` case named after its fix ticket (LYN-19, LYN-20, LYN-21, LYN-22), so the fix ticket turns it into a plain test.
+- AC-4 `test/types.test.ts` has a positive matrix: `z.enum`, `z.uuid()`, `.default()`, `z.array` and string formats in body (accepted), and the same in query and params marked as known gaps (LYN-19).
+- AC-5 The Testing section of CLAUDE.md and CONTRIBUTING.md state that every new or changed public API adds its usage scenario, and that a `TODO(lyn)` in the example has its `test.failing` case.
+
+## Steering
+1. `NODE_ENV=lyn-test bun test test/usage` with Postgres for the SaaS profile (unverified: à prouver)
+Proof: the suites pass, with the known gaps reported as failing tests that fail.
+
+## Integration
+Recipe: CLAUDE.md, section "Testing".
+
+## Pitfalls
+- A `test.failing` that starts passing fails the run: the fix ticket must turn it into `test`.
