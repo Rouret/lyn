@@ -22,7 +22,7 @@ Constructor option `env: { <key>: { name, type, minLength?, optional?, default? 
 - AC-5 The feedback-board example takes `PORT` from its env config with a default; no `TODO(lyn) LYN-25` left.
 
 ## Driving
-1. `NODE_ENV=lyn-test bun test test/env-default.test.ts` (unverified: to prove)
+1. `NODE_ENV=lyn-test bun test test/env-default.test.ts` (verified)
 Evidence: the default, the override and the refused invalid value observed on `app.env` of a real app.
 
 ## Integration
