@@ -31,10 +31,11 @@ Every route you declare, with:
   `.optional()` or has a `.default()`;
 - the JSON request body from `body`, as JSON Schema; a field with
   `.default()` is optional, since the client may leave it out;
-- the default success status of the method (`200` for GET and PUT, `201`
-  for POST, `204` for DELETE).
+- the default success status of the method (`200` for GET, PUT and PATCH,
+  `201` for POST, `204` for DELETE).
 
-Response bodies are not described. The document route itself and the
+Response bodies are not described. `HEAD` is not listed: every GET route
+answers it. The document route itself and the
 authentication routes are not listed.
 
 ## Errors

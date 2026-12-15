@@ -15,6 +15,7 @@ const LYN_SUPPORTED_METHODS = {
   DELETE: true,
   POST: true,
   PUT: true,
+  PATCH: true,
 } as const;
 
 export type LynSupportedMethods = keyof typeof LYN_SUPPORTED_METHODS;

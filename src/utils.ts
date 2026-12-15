@@ -10,6 +10,7 @@ export const getDefaultStatusFromMethod = (
     case "POST":
       return HTTP_STATUS.CREATED;
     case "PUT":
+    case "PATCH":
       return HTTP_STATUS.OK;
     case "DELETE":
       return HTTP_STATUS.NO_CONTENT;

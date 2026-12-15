@@ -149,8 +149,10 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 
 ### Route registration (`src/index.ts`)
 
-- `get/post/put/delete(path, handler, validation?)` add a `Route` to the
-  router and return `this`. `get` has no body generic.
+- `get/post/put/patch/delete(path, handler, validation?)` add a `Route` to the
+  router and return `this`. They are readonly fields typed `RouteMethod`
+  (`BodilessRouteMethod` for `get`, which has no body generic), all calling
+  the private `register(method, route)`.
 - `handle(request, { ip? })` is the single entry point (`dispatch(request, { ip })`;
   `listen()` calls `dispatch` with a lazy `ip` getter that runs the
   `server.clientIp` resolver, so `server.requestIP` only runs when something
@@ -215,6 +217,8 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 - A route without params or wildcard is also stored by its exact path; `match`
   looks the pathname up there first and only walks the trie on a miss (an
   exact static path always wins the walk anyway).
+- `HEAD` is matched to the node's GET route (no `head` builder, so OpenAPI
+  never lists it); without one it is `method_not_allowed`.
 - Returns `found` (route + params) | `method_not_allowed` (allowedMethods) | `not_found`.
 
 ### Request lifecycle (`src/request.ts`)
@@ -223,6 +227,7 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 handleRouteMatch(request, pathname, match)
   ├─ not_found          → 404 NOT_FOUND
   ├─ method_not_allowed → OPTIONS ? 204 + Allow : 405 METHOD_NOT_ALLOWED + Allow
+  │                        (allowHeaderOf: HEAD right after GET, OPTIONS last)
   └─ found              → handleRequestLifecycle(request, route, params)
 
 handleRequestLifecycle
@@ -254,7 +259,10 @@ handleRequestLifecycle
 handleError → Response.json({ code, message, cause }, { status, headers: error.headers })
 ```
 
-Default statuses: GET 200, POST 201, PUT 200, DELETE 204. Handlers override
+Default statuses: GET 200, POST 201, PUT 200, PATCH 200, DELETE 204.
+A HEAD request runs the GET route; `finishResponse` (`withoutBodyForHead`)
+then drops the body after the features' `onResponse`, keeping status and
+headers: `Bun.serve` drops it itself, `handle()` does not. Handlers override
 via `set.status`; `set.headers` is kept. `Content-Type` is only defaulted
 when the handler did not set it.
 
@@ -571,8 +579,9 @@ Treat these as current behaviour. Fix them only when asked, and update
   (`src/config-error.ts`), never a plain `Error`; runtime-state errors
   (listen twice, `url` before `listen()`) stay plain `Error`s.
 - New HTTP method: add it to `LYN_SUPPORTED_METHODS` in `src/types.ts`, a
-  default status in `src/utils.ts`, a builder method in `src/index.ts`, and
-  extend `test/handle.test.ts` + `test/utils.test.ts`.
+  default status in `src/utils.ts`, a builder in `src/index.ts` (a field
+  typed `RouteMethod`, or `BodilessRouteMethod` without a body, calling
+  `register`), and extend `test/handle.test.ts` + `test/utils.test.ts`.
 - No magic numbers or codes in `src/`: name them. A constant shared by
   several modules lives in a module named after its domain
   (`src/http-status.ts` → `HTTP_STATUS`, `src/cli/exit-code.ts`), never a

@@ -38,6 +38,7 @@ import {
   invalidHostResponse,
   isPromiseLike,
   pathnameOf,
+  withoutBodyForHead,
   resolveRequestTimeoutMs,
   securityHeadersFor,
   type RouteGuards,
@@ -232,6 +233,9 @@ class Lyn<
   readonly put: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
     this.register("PUT", { path, handler, validation });
 
+  readonly patch: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("PATCH", { path, handler, validation });
+
   readonly delete: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
     this.register("DELETE", { path, handler, validation });
 
@@ -370,9 +374,12 @@ class Lyn<
       startedAt: number;
     }
   ): Response {
-    const response = this.features.reduce(
-      (current, feature) => feature.onResponse?.(request, current) ?? current,
-      routedResponse
+    const response = withoutBodyForHead(
+      request,
+      this.features.reduce(
+        (current, feature) => feature.onResponse?.(request, current) ?? current,
+        routedResponse
+      )
     );
 
     logRequest(requestLogger, {

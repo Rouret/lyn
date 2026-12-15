@@ -50,6 +50,7 @@ Creates an app. Reads and checks the environment variables right away.
 app.get(path, handler, validation?)
 app.post(path, handler, validation?)
 app.put(path, handler, validation?)
+app.patch(path, handler, validation?)
 app.delete(path, handler, validation?)
 ```
 

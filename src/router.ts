@@ -141,7 +141,8 @@ export const createRouter = () => {
       findNode(root, splitPath(pathname), 0, paramValues);
     if (!node) return { status: "not_found" };
 
-    const registered = node.routesByMethod.get(method as LynSupportedMethods);
+    const routeMethod = method === "HEAD" ? "GET" : method;
+    const registered = node.routesByMethod.get(routeMethod as LynSupportedMethods);
     if (!registered)
       return {
         status: "method_not_allowed",

@@ -46,9 +46,15 @@ app.get(path, handler, validation?)
 | `.get()` | `200` | no |
 | `.post()` | `201` | yes |
 | `.put()` | `200` | yes |
+| `.patch()` | `200` | yes |
 | `.delete()` | `204` | yes |
 
-`OPTIONS` requests are answered for you.
+`HEAD` and `OPTIONS` requests are answered for you:
+
+- `HEAD` runs the `GET` route of the path, with the same validation and
+  auth, and answers its status and headers (`Content-Type` included)
+  without the body. A path without a `GET` route answers `405`.
+- `OPTIONS` answers `204` with an `Allow` header.
 
 ## Paths
 
@@ -94,7 +100,12 @@ declared last.
 | --- | --- |
 | No route has this path | `404 NOT_FOUND` |
 | The path exists, but not for this method | `405 METHOD_NOT_ALLOWED`, with an `Allow` header |
+| `HEAD` on a path without a `GET` route | `405 METHOD_NOT_ALLOWED`, with an `Allow` header |
 | `OPTIONS` on an existing path | `204`, with an `Allow` header (and [CORS](../configuration/cors.md) headers when enabled) |
+
+`Allow` lists the methods of the path, with `HEAD` right after `GET` and
+`OPTIONS` last: a path with `GET` and `POST` routes gives
+`GET, HEAD, POST, OPTIONS`.
 
 ## Mistakes caught at startup
 
@@ -117,6 +128,6 @@ Routes answer once the app is started with `listen()`, or through
 `handle()` in tests. See [Server](server.md).
 
 ::: info Not supported yet
-- `PATCH`, `HEAD` and other methods.
+- Other methods than `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` and `OPTIONS`.
 - Route groups, prefixes, middlewares and plugins.
 :::

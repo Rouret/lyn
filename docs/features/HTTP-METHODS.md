@@ -22,7 +22,7 @@ verified_sha: pending
 - AC-5 `HEAD` on a path without a GET route answers 405 like any other method.
 
 ## Steering
-1. `createTestClient(app).send(method, path)` on an app built with `TEST_LYN_CONFIG` (unverified: to prove)
+1. `createTestClient(app).send(method, path)` on an app built with `TEST_LYN_CONFIG` (verified)
 Proof: status, headers and body of the response.
 
 ## Integration

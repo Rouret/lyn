@@ -14,7 +14,12 @@ import {
   REQUEST_ID_HEADER,
   type RequestLogger,
 } from "#lyn/request-log";
-import type { AnyRoute, RouteHandlerBodyResponse, SetDefinition } from "#lyn/types";
+import type {
+  AnyRoute,
+  LynSupportedMethods,
+  RouteHandlerBodyResponse,
+  SetDefinition,
+} from "#lyn/types";
 import { readJsonBody } from "#lyn/body";
 import { LynConfigError } from "#lyn/config-error";
 import { parseParams } from "#lyn/params";
@@ -33,6 +38,26 @@ import type { ZodSafeParseResult } from "zod";
                            | (on error)                                 |
                            -> handleError ------------------------------
  */
+
+const IMPLICIT_METHOD = { HEAD: "HEAD", OPTIONS: "OPTIONS" } as const;
+
+const allowHeaderOf = (allowedMethods: LynSupportedMethods[]): string =>
+  [
+    ...allowedMethods.flatMap((method) =>
+      method === "GET" ? [method, IMPLICIT_METHOD.HEAD] : [method]
+    ),
+    IMPLICIT_METHOD.OPTIONS,
+  ].join(", ");
+
+/** A HEAD answer: the GET route's status and headers, no body (`Bun.serve` drops it, `handle()` does not). */
+export const withoutBodyForHead = (request: Request, response: Response): Response =>
+  request.method === IMPLICIT_METHOD.HEAD && response.body !== null
+    ? new Response(null, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      })
+    : response;
 
 export type RouteGuards = { authenticate: Authenticate; authorize?: Authorize };
 
@@ -78,21 +103,20 @@ export const handleRouteMatch = ({
         maxBodyBytes,
         requestTimeoutMs,
       });
-    case "method_not_allowed":
-      if (request.method === "OPTIONS") {
+    case "method_not_allowed": {
+      const allow = allowHeaderOf(match.allowedMethods);
+      if (request.method === IMPLICIT_METHOD.OPTIONS) {
         return new Response(null, {
           status: HTTP_STATUS.NO_CONTENT,
-          headers: {
-            ...requestHeaders(requestId, securityHeaders),
-            Allow: [...match.allowedMethods, "OPTIONS"].join(", "),
-          },
+          headers: { ...requestHeaders(requestId, securityHeaders), Allow: allow },
         });
       }
       return handleError(
-        new MethodNotAllowedError(request.method, pathname, match.allowedMethods),
+        new MethodNotAllowedError(request.method, pathname, allow),
         requestId,
         securityHeaders
       );
+    }
     case "not_found":
       return handleError(new NotFoundError(request.method, pathname), requestId, securityHeaders);
   }
