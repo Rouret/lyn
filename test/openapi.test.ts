@@ -16,8 +16,8 @@ const AUTH_ENV = {
 
 const productBody = z.object({ name: z.string(), price: z.number() });
 
-const createShop = (openapi: { path?: string; info: typeof INFO } | undefined = { info: INFO }) =>
-  new Lyn({ ...TEST_LYN_CONFIG, openapi })
+const createShop = (openapi: { path?: string; info: typeof INFO } | null = { info: INFO }) =>
+  new Lyn({ ...TEST_LYN_CONFIG, openapi: openapi ?? undefined })
     .get("/products/:id", ({ params }) => ({ id: params.id }), {
       params: z.object({ id: z.number() }),
     })
@@ -94,7 +94,7 @@ describe("OpenAPI document", () => {
   });
 
   it("[OPENAPI/AC-5] serves nothing without the openapi option", async () => {
-    const response = await createTestClient(createShop(undefined)).get("/openapi.json");
+    const response = await createTestClient(createShop(null)).get("/openapi.json");
 
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
