@@ -24,7 +24,7 @@ Option `openapi: { path?, info: { title, version } }` du constructeur ; document
 - AC-7 `openapi.info` sans `version` est une erreur de type.
 
 ## Pilotage
-1. `createTestClient(app).get("/openapi.json")` sur une app construite avec `TEST_LYN_CONFIG` (unverified: à prouver)
+1. `createTestClient(app).get("/openapi.json")` sur une app construite avec `TEST_LYN_CONFIG` (verified)
 Preuve : document JSON lu dans la réponse.
 
 ## Intégration
