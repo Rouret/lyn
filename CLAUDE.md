@@ -409,7 +409,9 @@ successful request (a failure is not cached), from `$context` (no SQL): `session
 `authCookies.sessionToken.name`), `bearerAuth` and `apiKey` when the
 `bearer` / `api-key` plugin ids are in `options.plugins`. API key header
 names come from `definition.apiKeyHeaders` (the plugin hides its
-options), empty with `customAPIKeyGetter`. Guarded routes list every
+options): `apiKey.apiKeyHeaders`, default `x-api-key`. `AuthConfig.apiKey`
+only exposes `schema` and `apiKeyHeaders`, so hashing and
+`enableSessionForAPIKeys: true` stay pinned. Guarded routes list every
 scheme in `security` (OR), `"optional"` adds `{}`. Only type imports
 from `features/auth`: no better-auth at run time.
 

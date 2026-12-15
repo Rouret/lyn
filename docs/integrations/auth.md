@@ -265,7 +265,14 @@ Role and permission guards always read the database, even with
 With `apiKey: true`, users create keys through
 [better-auth's endpoints](https://www.better-auth.com/docs/plugins/api-key),
 and a request with an `x-api-key` header acts as the key's owner on every
-guarded route.
+guarded route. `apiKeyHeaders` reads the key from other headers:
+
+```ts
+auth: defineAuth({ apiKey: { apiKeyHeaders: "x-acme-key" } }) // or ["x-a", "x-b"]
+```
+
+Browsers send a custom header only when it is listed in
+`cors.allowedHeaders`.
 
 ## Calling better-auth in handlers
 
