@@ -252,3 +252,63 @@ it("[OPENAPI/AC-7] requires a title and a version in openapi.info", () => {
   new Lyn({ ...TEST_LYN_CONFIG, openapi: { info: { title: "Shop" } } });
   expect(true).toBe(true);
 });
+
+it("[USAGE/AC-4] accepts common zod schemas in the body and types them", () => {
+  new Lyn(TEST_LYN_CONFIG).post(
+    "/events",
+    ({ body }) => {
+      body.kind satisfies "talk" | "workshop";
+      body.id satisfies string;
+      body.seats satisfies number;
+      body.tags satisfies string[];
+      body.contact satisfies string;
+      body.site satisfies string | undefined;
+      body.startsAt satisfies string;
+      // @ts-expect-error a z.enum field only holds its values
+      body.kind satisfies "meetup";
+      return body;
+    },
+    {
+      body: z.object({
+        kind: z.enum(["talk", "workshop"]),
+        id: z.uuid(),
+        seats: z.number().int().default(10),
+        tags: z.array(z.string()),
+        contact: z.email(),
+        site: z.url().optional(),
+        startsAt: z.iso.datetime(),
+      }),
+    }
+  );
+  expect(true).toBe(true);
+});
+
+it("[USAGE/AC-4] LYN-19: refuses common zod schemas in query and params", () => {
+  const app = new Lyn(TEST_LYN_CONFIG);
+  // @ts-expect-error LYN-19: query fields are limited to string, number and boolean
+  app.get("/events", () => "x", { query: z.object({ kind: z.enum(["talk", "workshop"]) }) });
+  // @ts-expect-error LYN-19: .default() is not unwrapped like .optional()
+  app.get("/pages", () => "x", { query: z.object({ page: z.number().default(1) }) });
+  // @ts-expect-error LYN-19: repeated query values cannot be read as an array
+  app.get("/tags", () => "x", { query: z.object({ tags: z.array(z.string()) }) });
+  // @ts-expect-error LYN-19: string formats are not ZodString
+  app.get("/since", () => "x", { query: z.object({ since: z.iso.datetime() }) });
+  // @ts-expect-error LYN-19: string formats are not ZodString
+  app.get("/events/:id", () => "x", { params: z.object({ id: z.uuid() }) });
+  // @ts-expect-error LYN-19: params fields are limited to string and number
+  app.get("/kinds/:kind", () => "x", { params: z.object({ kind: z.enum(["talk", "workshop"]) }) });
+  expect(true).toBe(true);
+});
+
+it("[USAGE/AC-3] types the known gaps of LYN-20, LYN-21 and LYN-22", () => {
+  const app = new Lyn(TEST_LYN_CONFIG).get("/events/:id", (context) => {
+    // @ts-expect-error LYN-20: ctx.params only exists with a params schema
+    context.params.id;
+    return "x";
+  });
+  // @ts-expect-error LYN-21: LynError is not exported yet
+  type _LynError = import("@rouret/lyn").LynError;
+  // @ts-expect-error LYN-22: there is no PATCH builder yet
+  const patch = () => app.patch("/events/:id", () => "x");
+  expect(patch).toThrow();
+});

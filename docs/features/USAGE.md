@@ -22,7 +22,7 @@ Test suites only: `test/usage/` and `test/types.test.ts`. No public API.
 - AC-5 The Testing section of CLAUDE.md and CONTRIBUTING.md state that every new or changed public API adds its usage scenario, and that a `TODO(lyn)` in the example has its `test.failing` case.
 
 ## Steering
-1. `NODE_ENV=lyn-test bun test test/usage` with Postgres for the SaaS profile (unverified: à prouver)
+1. `NODE_ENV=lyn-test bun test test/usage` with Postgres for the SaaS profile (verified)
 Proof: the suites pass, with the known gaps reported as failing tests that fail.
 
 ## Integration

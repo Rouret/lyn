@@ -69,6 +69,17 @@ Without `TEST_DATABASE_URL`, those tests are skipped.
 - Restore every `Bun.env` value you change, and remove variables with
   `delete Bun.env.X`.
 - Every behaviour change ships with a test.
+- Test levels:
+  - unit: one module on its own (`router`, `coerce`, `env`…);
+  - types: `test/types.test.ts`, `@ts-expect-error` and `satisfies` cases;
+  - usage: `test/usage/`, one app per user profile, public entries only;
+  - HTTP conformance: `test/usage/http-conformance.test.ts`, one table of
+    statuses and headers;
+  - `bun run check:package`: the packed tarball in a consumer project;
+  - `bun run check:example`: the example project on the packed build.
+- Every new or changed public API adds its scenario to `test/usage/`. A
+  known gap, including a `TODO(lyn)` in the example, has a `test.failing`
+  case named after its fix ticket (`LYN-22: …`); the fix turns it into `test`.
 
 ## Documentation
 
