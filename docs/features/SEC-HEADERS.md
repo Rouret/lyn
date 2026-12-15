@@ -22,7 +22,7 @@ Automatique, sans option : toute réponse construite par Lyn (`handleResponse`, 
 - AC-5 Les en-têtes CORS de la préflight sont inchangés.
 
 ## Pilotage
-1. `app.handle(new Request(...))` sur une app construite avec `TEST_LYN_CONFIG` (unverified: à prouver)
+1. `app.handle(new Request(...))` sur une app construite avec `TEST_LYN_CONFIG` (verified)
 Preuve : en-têtes lus sur la `Response`.
 
 ## Intégration
