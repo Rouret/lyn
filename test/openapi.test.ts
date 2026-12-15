@@ -80,7 +80,7 @@ describe("OpenAPI document", () => {
 
     expect(createProduct?.requestBody?.required).toBe(true);
     expect(createProduct?.requestBody?.content["application/json"]?.schema).toMatchObject(
-      z.toJSONSchema(productBody) as object
+      z.toJSONSchema(productBody, { io: "input" }) as object
     );
     expect(Object.keys(createProduct?.responses ?? {})).toEqual(["201"]);
   });
