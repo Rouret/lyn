@@ -22,7 +22,7 @@ verified_sha:
 - AC-6 The example throws `LynError` (no `httpError`, no `TODO(lyn) no-public-lyn-error`), the usage gap is a plain test, and the docs teach `LynError` instead of duck typing.
 
 ## Driving
-1. `NODE_ENV=lyn-test bun test test/lyn-error.test.ts` (unverified: to prove)
+1. `NODE_ENV=lyn-test bun test test/lyn-error.test.ts` (verified)
 Evidence: each AC test passes through `createTestClient`.
 
 ## Integration
