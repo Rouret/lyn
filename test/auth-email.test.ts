@@ -21,6 +21,27 @@ const LOCALES = {
   },
 } as const;
 
+const SUBJECTS = {
+  en: {
+    "verify-email": "Verify your email for Acme <Corp>",
+    "reset-password": "Reset your Acme <Corp> password",
+    "magic-link": "Sign in to Acme <Corp>",
+    "email-otp": "Your Acme <Corp> code",
+    "change-email": "Confirm the email change for Acme <Corp>",
+    "delete-account": "Confirm the deletion of your Acme <Corp> account",
+    "organization-invitation": "Join Team on Acme <Corp>",
+  },
+  fr: {
+    "verify-email": "Vérifiez votre email pour Acme <Corp>",
+    "reset-password": "Réinitialisez votre mot de passe Acme <Corp>",
+    "magic-link": "Connexion à Acme <Corp>",
+    "email-otp": "Votre code Acme <Corp>",
+    "change-email": "Confirmez le changement d'email pour Acme <Corp>",
+    "delete-account": "Confirmez la suppression de votre compte Acme <Corp>",
+    "organization-invitation": "Rejoignez Team sur Acme <Corp>",
+  },
+} as const;
+
 describe("auth emails", () => {
   describe.each(["en", "fr"] as const)("in %s", (locale) => {
     it.each([...LINK_KINDS])("renders %s with its link", (kind) => {
@@ -30,7 +51,7 @@ describe("auth emails", () => {
       expect(email.to).toBe("a@b.c");
       expect(email.url).toBe(URL_WITH_QUERY);
       expect(email.otp).toBeUndefined();
-      expect(email.subject).toContain("Acme <Corp>");
+      expect(email.subject).toBe(SUBJECTS[locale][kind]);
       expect(email.text).toContain(URL_WITH_QUERY);
       expect(email.text.endsWith(LOCALES[locale].ignore)).toBe(true);
       expect(email.html).toContain("Acme &lt;Corp&gt;");
@@ -42,6 +63,7 @@ describe("auth emails", () => {
     it("renders email-otp with its code and no link", () => {
       const email = renderAuthEmail("email-otp", { ...BASE, otp: "123456" }, { locale });
 
+      expect(email.subject).toBe(SUBJECTS[locale]["email-otp"]);
       expect(email.otp).toBe("123456");
       expect(email.url).toBeUndefined();
       expect(email.text).toContain("123456");

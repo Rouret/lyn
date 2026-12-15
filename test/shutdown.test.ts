@@ -1,9 +1,11 @@
+import { internalLogger } from "#lyn/logger";
 import { forgetOnShutdownSignal, stopOnShutdownSignal } from "#lyn/shutdown";
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 
 const SIGNALS = ["SIGINT", "SIGTERM"] as const;
 
-const settle = () => Bun.sleep(0);
+// stop() runs, then its failures are logged, a few ticks after the signal.
+const settle = () => Bun.sleep(10);
 
 // A listener of the test's own keeps the re-raised signal from killing the test process.
 const keepProcessAlive = () => {};
@@ -32,8 +34,9 @@ describe("shutdown on signal", () => {
     forgetOnShutdownSignal(second);
   });
 
-  it("keeps stopping the other apps when one stop() fails", async () => {
+  it("logs a failing stop() and keeps stopping the other apps", async () => {
     process.on("SIGTERM", keepProcessAlive);
+    const logError = spyOn(internalLogger, "error").mockImplementation(() => {});
     const failing = { stop: mock(async () => Promise.reject(new Error("boom"))) };
     const healthy = { stop: mock(async () => {}) };
     stopOnShutdownSignal(failing);
@@ -42,9 +45,14 @@ describe("shutdown on signal", () => {
     process.emit("SIGTERM", "SIGTERM");
     await settle();
 
-    expect(healthy.stop).toHaveBeenCalledTimes(1);
+    const logCalls = [...logError.mock.calls];
+    logError.mockRestore();
     forgetOnShutdownSignal(failing);
     forgetOnShutdownSignal(healthy);
+
+    expect(healthy.stop).toHaveBeenCalledTimes(1);
+    expect(logCalls).toHaveLength(1);
+    expect(logCalls[0]?.[1]).toBe("Failed to stop the server");
   });
 
   it("does not re-raise the signal when another listener handles it", async () => {
