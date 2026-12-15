@@ -85,3 +85,15 @@ describe("[ENV] default values", () => {
     expect(typeof build).toBe("function");
   });
 });
+
+const EXAMPLE_SOURCES = `${import.meta.dir}/../examples/feedback-board/src`;
+
+it("[ENV/AC-5] the example takes PORT from its env config with a default", async () => {
+  const app = await Bun.file(`${EXAMPLE_SOURCES}/app.ts`).text();
+  const index = await Bun.file(`${EXAMPLE_SOURCES}/index.ts`).text();
+
+  expect(app).toMatch(/name: "PORT", type: "number", default: 3000/);
+  expect(index).toContain("app.env.port");
+  expect(index).not.toContain("Bun.env.PORT");
+  expect(index).not.toContain("LYN-25");
+});
