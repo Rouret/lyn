@@ -63,8 +63,9 @@ What the handler returns becomes the response body:
 ```
 
 A returned `Response` keeps its status, body and headers. Lyn adds
-`X-Request-Id`, `nosniff`, and the headers of `set.headers` it doesn't
-already have; `Set-Cookie` values are added to its own:
+`X-Request-Id`, the [security headers](./server.md#security-headers) and
+the headers of `set.headers` it doesn't already have; `Set-Cookie` values
+are added to its own:
 
 ```ts
 .get("/old", () => Response.redirect("https://example.com/new", 301))
@@ -105,10 +106,11 @@ dropped. Set `set.status = 200` to send it.
 :::
 
 Every response also gets an `X-Request-Id` header, which matches the
-request's [log line](../configuration/logging.md#request-ids), and
+request's [log line](../configuration/logging.md#request-ids), and the
+[security headers](./server.md#security-headers), such as
 `X-Content-Type-Options: nosniff`, so browsers never run a JSON or text
-response as another type. Set your own `X-Content-Type-Options` with
-`set.headers` to replace it.
+response as another type. Set any of them yourself with `set.headers` to
+replace Lyn's value.
 
 ## Timeouts and cancellation
 
