@@ -10,7 +10,7 @@ const createApp = () =>
     ...TEST_LYN_CONFIG,
     cors: { origin: [FRONTEND], exposedHeaders: ["Retry-After"] },
     rateLimit: { max: MAX_REQUESTS, skip: (request) => new URL(request.url).pathname === "/health" },
-    openapi: { info: { title: "Weather", version: "1.0.0" } },
+    openapi: { info: { title: "Weather", version: "1.0.0" }, ui: "/docs" },
   })
     .get("/health", () => "ok")
     .get(
@@ -93,6 +93,14 @@ describe("[USAGE/AC-1] public API profile", () => {
     ]);
     expect(document.paths["/alerts"]?.post?.responses).toHaveProperty("201");
     expect(document.paths["/alerts"]?.post?.responses).toHaveProperty("400");
+  });
+
+  it("[USAGE/AC-1] serves a documentation page reading the document", async () => {
+    const response = await createApp().handle(request("/docs"));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toStartWith("text/html");
+    expect(await response.text()).toContain("/openapi.json");
   });
 
   it("[USAGE/AC-3] reads a z.enum field from the query", async () => {
