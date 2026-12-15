@@ -25,11 +25,12 @@ verified_sha:
 - AC-8 The example declares its errors with `ErrorBuilder` (no `httpError`, no `TODO(lyn) no-public-lyn-error`), the usage gap is a plain test, and the docs teach `ErrorBuilder` instead of duck typing.
 
 ## Driving
-1. `NODE_ENV=lyn-test bun test test/lyn-error.test.ts test/types.test.ts test/usage` (unverified: to prove)
+1. `NODE_ENV=lyn-test bun test test/lyn-error.test.ts test/types.test.ts test/usage` (verified)
 Evidence: each AC test passes through `createTestClient`; AC-7 through `bunx tsc --noEmit`.
 
 ## Integration
 Recipe: CLAUDE.md, "Request lifecycle" (`handleError`) and "Known gaps".
 
 ## Pitfalls
+- A header set twice on a builder is appended, not replaced (Set-Cookie, Link): `[ERRORS] a header set twice on the builder sends both values`.
 - The duck-typed path (`isLynError: true`) must keep working for existing users.

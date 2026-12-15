@@ -134,3 +134,11 @@ it("[ERRORS/AC-8] the example and the docs declare errors with ErrorBuilder", as
   expect(docs).not.toContain("isLynError");
   expect(docs).not.toContain("new LynError(");
 });
+
+it("[ERRORS] a header set twice on the builder sends both values", async () => {
+  const Moved = ErrorBuilder.status(409).code("LINKED").message("See links");
+
+  const { response } = await answer(() => Moved.header("Link", "</a>").header("Link", "</b>").build());
+
+  expect(response.headers.get("link")).toBe("</a>, </b>");
+});
