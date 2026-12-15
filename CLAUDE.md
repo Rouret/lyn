@@ -421,9 +421,15 @@ Refused origins get no CORS header but the request is still processed.
 
 ### Typing
 
-`Context<TBody, TParams, TQuery, TAppContext>` = `BodyContext & ParamsContext & QueryContext & TAppContext & { request, set, signal, ip }`.
+`Context<TBody, TParams, TQuery, TAppContext, TPath>` = `BodyContext & ParamsContext & QueryContext & TAppContext & { request, set, signal, ip }`.
 Generics default to `undefined`, so `ctx.body` only exists when a body schema
-is passed. `Lyn<TEnvConfig, TSchema>`: `TSchema` is inferred from
+is passed. Route methods take the path as a `const TPath`: without a params
+schema, `ctx.params` is `PathParams<TPath>` (each `:name` → `string`, `{}`
+without any; `*` is not a param), and `Validation.params` is intersected with
+a `NoInfer` check that rejects schema keys missing from the path. A
+non-literal `string` path gives `Record<string, string>` and no check.
+
+`Lyn<TEnvConfig, TSchema>`: `TSchema` is inferred from
 `database.schema` (default `undefined`); route methods pass
 `DatabaseContext<TSchema>` as `TAppContext`, so `ctx.db` exists only with a
 database, and `app.db` is `DatabaseOf<TSchema>` — a branded type whose only

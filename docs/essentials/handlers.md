@@ -17,14 +17,14 @@ A handler receives one context object and returns the response body.
 | `signal` | an `AbortSignal`, aborted on [timeout](#timeouts-and-cancellation) or when the client disconnects | always |
 | `ip` | the client IP, from [`server.clientIp`](server.md#client-ip) | always, `undefined` with `handle()` and no `ip` |
 | `body` | inferred from the body schema | when a [body schema](validation.md#body) is given |
-| `params` | inferred from the params schema | when a [params schema](validation.md#params) is given |
+| `params` | the path's `:name` segments as strings, or inferred from the params schema | always, `{}` on a path without parameters |
 | `query` | inferred from the query schema | when a [query schema](validation.md#query) is given |
 | `db` | your typed Drizzle instance | when a [database](../integrations/database.md) is configured |
 | `auth` | the better-auth instance | when [auth](../integrations/auth.md) is configured |
 | `user`, `session` | the signed-in user and session | on routes with [`auth`](../integrations/auth.md#protecting-routes) |
 | `organizationId` | the checked organization | on routes with a [permission guard](../integrations/auth.md#organizations) |
 
-`body`, `params` and `query` don't exist without a schema: TypeScript
+`body` and `query` don't exist without a schema: TypeScript
 won't let you use them. To read raw data instead, use `request`:
 
 ```ts

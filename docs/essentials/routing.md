@@ -64,8 +64,14 @@ A path starts with `/` and is made of segments of three kinds:
 - A wildcard must be the last segment.
 - Trailing and double slashes are ignored: `/users/` matches `/users`.
 
-To read a parameter in your handler, declare it in a
-[params schema](validation.md#params).
+Every `:name` of the path is on `params` as a string, typed from the path
+itself:
+
+```ts
+.get("/orgs/:org/users/:id", ({ params }) => ({ org: params.org, id: params.id }))
+```
+
+To convert or check it, declare a [params schema](validation.md#params).
 
 ### Which route wins
 

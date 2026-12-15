@@ -24,8 +24,8 @@ it("only exposes the context fields that have a schema", () => {
     .get("/no-schema", (context) => {
       // @ts-expect-error query is absent without a query schema
       context.query;
-      // @ts-expect-error params are absent without a params schema
-      context.params;
+      // @ts-expect-error /no-schema has no path params
+      context.params.id;
       // @ts-expect-error body is absent on GET
       context.body;
       context.signal satisfies AbortSignal;

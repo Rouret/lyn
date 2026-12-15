@@ -240,7 +240,8 @@ member's role in one organization:
 
 `organization` says where the id is: `"active"` (the session's active
 organization), `{ param }`, `{ query }` or `{ body }`. TypeScript only
-accepts keys of your schemas. The handler gets the checked id as
+accepts keys of your schemas; without a params schema, `{ param }` takes a
+`:name` of the path. The handler gets the checked id as
 `organizationId`.
 
 | Caller | Answer |
