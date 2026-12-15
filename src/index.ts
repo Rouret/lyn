@@ -38,7 +38,7 @@ import {
   invalidHostResponse,
   isPromiseLike,
   pathnameOf,
-  withoutBodyForHead,
+  withoutForbiddenBody,
   resolveRequestTimeoutMs,
   securityHeadersFor,
   type RouteGuards,
@@ -54,11 +54,11 @@ import {
   type RequestLogger,
 } from "#lyn/request-log";
 import { createRouter, isUnderPrefix } from "#lyn/router";
+import { IMPLICIT_METHOD, type LynSupportedMethods } from "#lyn/http-method";
 import { forgetOnShutdownSignal, stopOnShutdownSignal } from "#lyn/shutdown";
 import type {
   AnyRoute,
   LynConfig,
-  LynSupportedMethods,
   ParamsSchema,
   PotentialAnySchema,
   QuerySchema,
@@ -255,6 +255,7 @@ class Lyn<
         `Route ${route.method} ${route.path} declares auth, but no auth is configured: pass auth to new Lyn()`
       );
     this.router.add(route);
+    if (route.method === "GET") this.router.add(route, IMPLICIT_METHOD.HEAD);
     for (const feature of this.features) feature.onRoute?.(route);
   }
 
@@ -374,7 +375,7 @@ class Lyn<
       startedAt: number;
     }
   ): Response {
-    const response = withoutBodyForHead(
+    const response = withoutForbiddenBody(
       request,
       this.features.reduce(
         (current, feature) => feature.onResponse?.(request, current) ?? current,

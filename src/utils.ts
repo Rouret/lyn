@@ -1,5 +1,5 @@
 import { HTTP_STATUS } from "#lyn/http-status";
-import type { LynSupportedMethods } from "#lyn/types";
+import type { LynSupportedMethods } from "#lyn/http-method";
 
 export const getDefaultStatusFromMethod = (
   method: LynSupportedMethods

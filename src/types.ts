@@ -5,20 +5,9 @@ import type { DatabaseConfig, DatabaseSchema } from "#lyn/features/database";
 import type { AuthGuard, LynAuthDefinition } from "#lyn/features/auth";
 import type { OpenApiConfig } from "#lyn/features/openapi";
 import type { RateLimitConfig } from "#lyn/features/rate-limit";
+import type { LynSupportedMethods } from "#lyn/http-method";
 
 import z, { ZodType } from "zod";
-
-/* HTTP */
-
-const LYN_SUPPORTED_METHODS = {
-  GET: true,
-  DELETE: true,
-  POST: true,
-  PUT: true,
-  PATCH: true,
-} as const;
-
-export type LynSupportedMethods = keyof typeof LYN_SUPPORTED_METHODS;
 
 /* Core */
 

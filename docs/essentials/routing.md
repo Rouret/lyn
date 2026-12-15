@@ -53,7 +53,9 @@ app.get(path, handler, validation?)
 
 - `HEAD` runs the `GET` route of the path, with the same validation and
   auth, and answers its status and headers (`Content-Type` included)
-  without the body. A path without a `GET` route answers `405`.
+  without the body. The handler really runs, so its side effects (writes,
+  emails, counters) happen on `HEAD` too: keep `GET` handlers read-only. A
+  path without a `GET` route answers `405`, and so do the auth routes.
 - `OPTIONS` answers `204` with an `Allow` header.
 
 ## Paths

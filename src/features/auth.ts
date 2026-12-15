@@ -1,3 +1,4 @@
+import { UNSAFE_METHODS } from "#lyn/http-method";
 import { HTTP_STATUS } from "#lyn/http-status";
 import { ForbiddenError, LynError, NotFoundError, UnauthorizedError } from "#lyn/error";
 import type { EnvConfig } from "#lyn/env";
@@ -178,7 +179,6 @@ const MIN_SECRET_LENGTH = 32;
 
 const PLACEHOLDER_SECRETS = [/better-auth-secret-1234/i, /change[-_ ]?me/i, /your[-_ ]?secret/i];
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const WRITE_METHODS = new Set(["POST", "PUT", "DELETE"]);
 const SET_COOKIE_HEADER = "set-cookie";
 
 const assertSecret = (secret: string, name: string) => {
@@ -322,7 +322,7 @@ const createAuthenticate =
     };
 
     const isCookieWrite =
-      WRITE_METHODS.has(request.method) &&
+      UNSAFE_METHODS.has(request.method) &&
       hasCookie(request, context.authCookies.sessionToken.name);
     if (session && isCookieWrite && !isTrustedWriteOrigin(request, context, cookieDomain)) {
       if (guard === "optional") return NO_SESSION;

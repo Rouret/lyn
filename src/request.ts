@@ -14,12 +14,8 @@ import {
   REQUEST_ID_HEADER,
   type RequestLogger,
 } from "#lyn/request-log";
-import type {
-  AnyRoute,
-  LynSupportedMethods,
-  RouteHandlerBodyResponse,
-  SetDefinition,
-} from "#lyn/types";
+import type { AnyRoute, RouteHandlerBodyResponse, SetDefinition } from "#lyn/types";
+import { formatAllowHeader, IMPLICIT_METHOD } from "#lyn/http-method";
 import { readJsonBody } from "#lyn/body";
 import { LynConfigError } from "#lyn/config-error";
 import { parseParams } from "#lyn/params";
@@ -39,25 +35,23 @@ import type { ZodSafeParseResult } from "zod";
                            -> handleError ------------------------------
  */
 
-const IMPLICIT_METHOD = { HEAD: "HEAD", OPTIONS: "OPTIONS" } as const;
+const CONTENT_TYPE_HEADER = "content-type";
 
-const allowHeaderOf = (allowedMethods: LynSupportedMethods[]): string =>
-  [
-    ...allowedMethods.flatMap((method) =>
-      method === "GET" ? [method, IMPLICIT_METHOD.HEAD] : [method]
-    ),
-    IMPLICIT_METHOD.OPTIONS,
-  ].join(", ");
+/**
+ * HEAD answers keep the GET headers, 204 answers lose their Content-Type; neither has a body.
+ * `Bun.serve` drops those bodies itself, `handle()` does not.
+ */
+export const withoutForbiddenBody = (request: Request, response: Response): Response => {
+  const isNoContent = response.status === HTTP_STATUS.NO_CONTENT;
+  if (request.method !== IMPLICIT_METHOD.HEAD && !isNoContent) return response;
+  if (response.body === null && !(isNoContent && response.headers.has(CONTENT_TYPE_HEADER)))
+    return response;
 
-/** A HEAD answer: the GET route's status and headers, no body (`Bun.serve` drops it, `handle()` does not). */
-export const withoutBodyForHead = (request: Request, response: Response): Response =>
-  request.method === IMPLICIT_METHOD.HEAD && response.body !== null
-    ? new Response(null, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: response.headers,
-      })
-    : response;
+  void response.body?.cancel();
+  const headers = new Headers(response.headers);
+  if (isNoContent) headers.delete(CONTENT_TYPE_HEADER);
+  return new Response(null, { status: response.status, statusText: response.statusText, headers });
+};
 
 export type RouteGuards = { authenticate: Authenticate; authorize?: Authorize };
 
@@ -103,20 +97,21 @@ export const handleRouteMatch = ({
         maxBodyBytes,
         requestTimeoutMs,
       });
-    case "method_not_allowed": {
-      const allow = allowHeaderOf(match.allowedMethods);
+    case "method_not_allowed":
       if (request.method === IMPLICIT_METHOD.OPTIONS) {
         return new Response(null, {
           status: HTTP_STATUS.NO_CONTENT,
-          headers: { ...requestHeaders(requestId, securityHeaders), Allow: allow },
+          headers: {
+            ...requestHeaders(requestId, securityHeaders),
+            Allow: formatAllowHeader(match.allowedMethods),
+          },
         });
       }
       return handleError(
-        new MethodNotAllowedError(request.method, pathname, allow),
+        new MethodNotAllowedError(request.method, pathname, match.allowedMethods),
         requestId,
         securityHeaders
       );
-    }
     case "not_found":
       return handleError(new NotFoundError(request.method, pathname), requestId, securityHeaders);
   }

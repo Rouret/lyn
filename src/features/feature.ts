@@ -1,12 +1,7 @@
 import type { EnvConfig, LynEnv } from "#lyn/env";
 import type { LynError } from "#lyn/error";
-import type {
-  AnyRoute,
-  LynConfig,
-  LynSupportedMethods,
-  RouteHandler,
-  SetDefinition,
-} from "#lyn/types";
+import type { LynSupportedMethods } from "#lyn/http-method";
+import type { AnyRoute, LynConfig, RouteHandler, SetDefinition } from "#lyn/types";
 
 export type ClientInfo = {
   /** Client IP from `server.clientIp`, `undefined` when `handle()` runs without `{ ip }`. */
