@@ -21,7 +21,7 @@ Any route whose path has `:name` segments: `app.get("/users/:id", ({ params }) =
 - AC-5 A route without `:name` segments exposes no `ctx.params` key to read: reading `params.id` there is a type error.
 
 ## Steering
-1. `createTestClient(app).get(...)` on an app built with `TEST_LYN_CONFIG` (unverified: to prove)
+1. `createTestClient(app).get(...)` on an app built with `TEST_LYN_CONFIG` (verified)
 Proof: JSON body of the response, and `tsc --noEmit` on the type cases.
 
 ## Integration

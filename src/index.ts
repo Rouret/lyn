@@ -61,7 +61,6 @@ import type {
   PotentialAnySchema,
   QuerySchema,
   RouteHandler,
-  RoutePath,
   Validation,
   ValidatedInput,
 } from "#lyn/types";
@@ -202,75 +201,83 @@ class Lyn<
   }
 
   get<
+    const TPath extends string,
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema>> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema, TPath>> = undefined
   >(
-    path: RoutePath,
+    path: TPath,
     handler: RouteHandler<
       undefined,
       TParamsSchema,
       TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>
+      AppContext<TSchema, TAuth, TGuard>,
+      TPath
     >,
-    validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard>
+    validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath>
   ) {
     this.addRoute({ path, handler, validation, method: "GET" });
     return this;
   }
 
   post<
+    const TPath extends string,
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema>> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
   >(
-    path: RoutePath,
+    path: TPath,
     handler: RouteHandler<
       TBodySchema,
       TParamsSchema,
       TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>
+      AppContext<TSchema, TAuth, TGuard>,
+      TPath
     >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard>
+    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
   ) {
     this.addRoute({ path, handler, validation, method: "POST" });
     return this;
   }
 
   delete<
+    const TPath extends string,
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema>> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
   >(
-    path: RoutePath,
+    path: TPath,
     handler: RouteHandler<
       TBodySchema,
       TParamsSchema,
       TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>
+      AppContext<TSchema, TAuth, TGuard>,
+      TPath
     >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard>
+    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
   ) {
     this.addRoute({ path, handler, validation, method: "DELETE" });
     return this;
   }
 
   put<
+    const TPath extends string,
     TBodySchema extends PotentialAnySchema = undefined,
     TParamsSchema extends ParamsSchema = undefined,
     TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema>> = undefined
+    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
   >(
-    path: RoutePath,
+    path: TPath,
     handler: RouteHandler<
       TBodySchema,
       TParamsSchema,
       TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>
+      AppContext<TSchema, TAuth, TGuard>,
+      TPath
     >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard>
+    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
   ) {
     this.addRoute({ path, handler, validation, method: "PUT" });
     return this;

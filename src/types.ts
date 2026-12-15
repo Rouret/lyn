@@ -134,8 +134,9 @@ export type PotentialAnySchema = AnySchema | undefined;
 export type ValidatedInput<
   TBodySchema extends PotentialAnySchema,
   TParamsSchema extends ParamsSchema,
-  TQuerySchema extends QuerySchema
-> = BodyContext<TBodySchema> & ParamsContext<TParamsSchema> & QueryContext<TQuerySchema>;
+  TQuerySchema extends QuerySchema,
+  TPath extends string = string
+> = BodyContext<TBodySchema> & ParamsContext<TParamsSchema, TPath> & QueryContext<TQuerySchema>;
 
 export type BodyContext<TSchema extends PotentialAnySchema> =
   TSchema extends AnySchema
@@ -161,21 +162,44 @@ export type QueryContext<TSchema extends QuerySchema> =
       }
     : {};
 
-export type ParamsContext<TSchema extends ParamsSchema> =
+type PathParamName<TPath extends string> = TPath extends `${string}/:${infer TRest}`
+  ? TRest extends `${infer TName}/${infer TTail}`
+    ? TName | PathParamName<`/${TTail}`>
+    : TRest
+  : never;
+
+/** The `:name` segments of a path, as raw strings: `PathParams<"/orgs/:org">` is `{ org: string }`. */
+type PathParams<TPath extends string> = string extends TPath
+  ? Record<string, string>
+  : { [TName in PathParamName<TPath>]: string };
+
+/** Rejects, through a missing property, params schema keys that are not `:name` segments of the path. */
+type PathParamsCheck<TPath extends string, TSchema> = string extends TPath
+  ? unknown
+  : TSchema extends z.ZodObject<infer TShape>
+    ? [Exclude<keyof TShape, PathParamName<TPath>>] extends [never]
+      ? unknown
+      : { keysNotInPath: Exclude<keyof TShape, PathParamName<TPath>> }
+    : unknown;
+
+export type ParamsContext<TSchema extends ParamsSchema, TPath extends string = string> =
   TSchema extends NonNullable<ParamsSchema>
     ? {
         params: z.infer<TSchema>;
       }
-    : {};
+    : {
+        params: PathParams<TPath>;
+      };
 
 export type Context<
   TBodySchema extends PotentialAnySchema,
   TParamsSchema extends ParamsSchema,
   TQuerySchema extends QuerySchema,
-  TAppContext = {}
+  TAppContext = {},
+  TPath extends string = string
 > = BodyContext<TBodySchema> &
   QueryContext<TQuerySchema> &
-  ParamsContext<TParamsSchema> &
+  ParamsContext<TParamsSchema, TPath> &
   TAppContext & {
     request: Request;
     set: SetDefinition;
@@ -195,10 +219,11 @@ export type Validation<
   TBodySchema extends PotentialAnySchema = undefined,
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
-  TGuard extends AuthGuard | undefined = undefined
+  TGuard extends AuthGuard | undefined = undefined,
+  TPath extends string = string
 > = {
   body?: TBodySchema;
-  params?: TParamsSchema;
+  params?: TParamsSchema & NoInfer<PathParamsCheck<TPath, TParamsSchema>>;
   query?: TQuerySchema;
   /**
    * `true`: `401` without a session, `ctx.user` and `ctx.session` are set.
@@ -213,9 +238,10 @@ export type RouteHandler<
   TBodySchema extends PotentialAnySchema = undefined,
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
-  TAppContext = {}
+  TAppContext = {},
+  TPath extends string = string
 > = (
-  ctx: Context<TBodySchema, TParamsSchema, TQuerySchema, TAppContext>
+  ctx: Context<TBodySchema, TParamsSchema, TQuerySchema, TAppContext, TPath>
 ) => RouteHandlerBodyResponse;
 
 export type RoutePath = string;
@@ -223,12 +249,13 @@ export type Route<
   TBodySchema extends PotentialAnySchema = undefined,
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
-  TAppContext = {}
+  TAppContext = {},
+  TPath extends string = string
 > = {
-  path: RoutePath;
-  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, TAppContext>;
-  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined>;
+  path: TPath;
+  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, TAppContext, TPath>;
+  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined, TPath>;
   method: LynSupportedMethods;
 };
 
-export type AnyRoute = Route<any, any, any, any>;
+export type AnyRoute = Route<any, any, any, any, any>;

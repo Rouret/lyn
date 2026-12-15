@@ -392,11 +392,9 @@ const runHandler = (
   { set, abort, appContext, client, authorize }: HandlerInput,
   validatedInput: ValidatedInput
 ): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
-  if (validation?.params) {
-    validatedInput.params = dataOrThrow(
-      parseParams(params, validation.params)
-    );
-  }
+  validatedInput.params = validation?.params
+    ? dataOrThrow(parseParams(params, validation.params))
+    : params;
 
   if (validation?.query) {
     const { searchParams } = new URL(request.url);

@@ -73,9 +73,10 @@ curl -H "Content-Type: application/json" -d '{"name":"Ada"}' localhost:3000/user
 
 ## Params
 
-Path parameters always arrive as strings. Declare them with a `z.object`
-whose fields are `z.string()`, a string format such as `z.uuid()`,
-`z.number()` or `z.enum()`; numbers are converted before validation.
+Without a schema, `params` holds every `:name` of the path as a string.
+To convert or check them, declare a `z.object` whose fields are
+`z.string()`, a string format such as `z.uuid()`, `z.number()` or
+`z.enum()`; numbers are converted before validation.
 
 ```ts
 .get("/users/:userId/posts/:slug", ({ params }) => getPost(params.userId, params.slug), {
@@ -93,8 +94,9 @@ whose fields are `z.string()`, a string format such as `z.uuid()`,
 })
 ```
 
-Each key of the schema must be a `:param` of the path. A typo is caught
-when the route is registered, not on the first request:
+Each key of the schema must be a `:param` of the path. A typo is a type
+error, and is also caught when the route is registered, not on the first
+request:
 
 ```ts
 new Lyn().get("/users/:id", handler, {
@@ -103,7 +105,7 @@ new Lyn().get("/users/:id", handler, {
 // Error: Params schema of GET /users/:id declares "userId", which is not a param of the path
 ```
 
-Parameters you don't declare are not on `params`.
+With a schema, parameters you don't declare are not on `params`.
 
 ## Query
 

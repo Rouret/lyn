@@ -66,7 +66,8 @@ See [Routing](../essentials/routing.md) and [Validation](../essentials/validatio
 | `set.headers` | Response `Headers` |
 | `signal` | `AbortSignal` aborted on timeout or client disconnect |
 | `ip` | Client IP, from `server.clientIp` |
-| `body`, `params`, `query` | Validated inputs, when a schema is given |
+| `body`, `query` | Validated inputs, when a schema is given |
+| `params` | Path parameters: strings named after the path, or validated by the params schema |
 | `db` | Typed Drizzle instance, when a database is configured |
 | `auth` | better-auth instance, when auth is configured |
 | `user`, `session` | Signed-in user and session, on routes with `auth` |
