@@ -1,6 +1,7 @@
 import { HTTP_STATUS } from "#lyn/http-status";
 import { ForbiddenError, LynError, NotFoundError, UnauthorizedError } from "#lyn/error";
 import type { EnvConfig } from "#lyn/env";
+import { resolveCorsConfig, type CorsConfig } from "#lyn/features/cors";
 import type { Authenticate, Authorize, Feature, FeatureDefinition } from "#lyn/features/feature";
 import type { Database, DatabaseSchema } from "#lyn/features/database";
 import { internalLogger } from "#lyn/logger";
@@ -224,12 +225,15 @@ export const assertTrustedOrigins = (origins: readonly string[], strict: boolean
 const parseOriginList = (value: string | undefined) =>
   (value ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
 
-const assertServerConfig = (config: LynConfig<any, any, any>, strict: boolean) => {
+const assertServerConfig = (
+  config: LynConfig<any, any, any>,
+  cors: CorsConfig | undefined,
+  strict: boolean
+) => {
   if (strict && !config.server?.clientIp)
     throw new LynAuthError(
       'server.clientIp is required with auth outside development: set "socket" when clients connect directly, or the header your proxy sets'
     );
-  const { cors } = config;
   if (!cors) return;
   if (cors.origin === "*")
     throw new LynAuthError('cors.origin "*" cannot be used with auth: list the allowed origins');
@@ -240,10 +244,9 @@ const assertServerConfig = (config: LynConfig<any, any, any>, strict: boolean) =
 };
 
 const warnAboutUntrustedCorsOrigins = (
-  config: LynConfig<any, any, any>,
+  origins: CorsConfig["origin"] | undefined,
   isTrustedOrigin: (origin: string) => boolean
 ) => {
-  const origins = config.cors?.origin;
   if (!Array.isArray(origins)) return;
   for (const origin of origins.filter((origin) => !isTrustedOrigin(origin)))
     internalLogger.warn(
@@ -415,7 +418,7 @@ const assertPinnedOptions = (context: AuthRuntimeContext, pinned: PinnedAuthOpti
 };
 
 const createAuthFeature = (
-  config: LynConfig<any, any, any>,
+  corsOrigins: CorsConfig["origin"] | undefined,
   definition: LynAuthDefinition,
   build: AuthBuild
 ): Feature => {
@@ -438,7 +441,7 @@ const createAuthFeature = (
     onStart: async () => {
       const context = await auth.$context;
       assertPinnedOptions(context, build.pinned);
-      warnAboutUntrustedCorsOrigins(config, (origin) => context.isTrustedOrigin(origin));
+      warnAboutUntrustedCorsOrigins(corsOrigins, (origin) => context.isTrustedOrigin(origin));
     },
     onStop: build.drainEmails,
   };
@@ -464,7 +467,8 @@ export const authFeature: FeatureDefinition = (config) => {
         strict,
         "BETTER_AUTH_TRUSTED_ORIGINS"
       );
-      assertServerConfig(config, strict);
+      const cors = config.cors && resolveCorsConfig(config.cors, app);
+      assertServerConfig(config, cors, strict);
 
       const build = definition.create({
         database: context.db as Database,
@@ -475,7 +479,7 @@ export const authFeature: FeatureDefinition = (config) => {
         strict,
         env: own,
       });
-      return createAuthFeature(config, definition, build);
+      return createAuthFeature(cors?.origin, definition, build);
     },
   };
 };

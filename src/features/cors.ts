@@ -21,6 +21,9 @@ export type CorsConfig = {
   maxAge?: number;
 };
 
+/** A `CorsConfig`, or a function building it from the parsed `app.env`. */
+export type CorsOption<TEnv> = CorsConfig | ((env: TEnv) => CorsConfig);
+
 const DEFAULT_MAX_AGE_SECONDS = 600;
 
 const assertValidCorsConfig = (config: CorsConfig) => {
@@ -32,6 +35,21 @@ const assertValidCorsConfig = (config: CorsConfig) => {
     throw new LynConfigError(
       "CORS credentials require allowedHeaders: list the request headers the browser may send"
     );
+};
+
+// Keyed by the app's env object: the cors and auth features both resolve it, the user function runs once.
+const resolvedCorsConfigs = new WeakMap<object, CorsConfig>();
+
+export const resolveCorsConfig = <TEnv extends object>(
+  cors: CorsOption<TEnv>,
+  env: TEnv
+): CorsConfig => {
+  const cached = resolvedCorsConfigs.get(env);
+  if (cached) return cached;
+  const config = typeof cors === "function" ? cors(env) : cors;
+  assertValidCorsConfig(config);
+  resolvedCorsConfigs.set(env, config);
+  return config;
 };
 
 const isOriginAllowed = (config: CorsConfig, origin: string): boolean => {
@@ -94,10 +112,10 @@ const applyCors = (
 
 export const corsFeature: FeatureDefinition = ({ cors }) => {
   if (!cors) return undefined;
-  assertValidCorsConfig(cors);
   return {
-    create: () => ({
-      onResponse: (request, response) => applyCors(request, response, cors),
-    }),
+    create: ({ app }) => {
+      const config = resolveCorsConfig(cors, app);
+      return { onResponse: (request, response) => applyCors(request, response, config) };
+    },
   };
 };

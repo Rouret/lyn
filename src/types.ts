@@ -1,6 +1,6 @@
 import type { ClientIpConfig } from "#lyn/client-ip";
 import type { EnvConfig, LynEnv } from "#lyn/env";
-import type { CorsConfig } from "#lyn/features/cors";
+import type { CorsOption } from "#lyn/features/cors";
 import type { DatabaseConfig, DatabaseSchema } from "#lyn/features/database";
 import type { AuthGuard, LynAuthDefinition } from "#lyn/features/auth";
 import type { OpenApiConfig } from "#lyn/features/openapi";
@@ -35,11 +35,13 @@ export type LynConfig<
   env?: TEnvConfig;
   /**
    * Cross-origin requests from browsers. Disabled when omitted: no CORS
-   * header is sent and only same-origin pages can call the API.
+   * header is sent and only same-origin pages can call the API. A function
+   * receives the parsed `app.env` and is called once, when the app is
+   * built, never per request.
    * @example
    * new Lyn({ cors: { origin: ["https://app.example.com"], credentials: true } })
    */
-  cors?: CorsConfig;
+  cors?: CorsOption<LynEnv<TEnvConfig>>;
   /**
    * Postgres through Drizzle. `ctx.db` and `app.db` are the Drizzle instance,
    * typed from `schema`. The connection is checked by `listen()` and closed
