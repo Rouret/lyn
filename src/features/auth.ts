@@ -4,6 +4,7 @@ import type { EnvConfig } from "#lyn/env";
 import type { Feature, FeatureDefinition } from "#lyn/features/feature";
 import type { Database, DatabaseSchema } from "#lyn/features/database";
 import { internalLogger } from "#lyn/logger";
+import { isStrictNodeEnv } from "#lyn/node-env";
 import type { LynConfig, SetDefinition } from "#lyn/types";
 
 export class LynAuthError extends Error {
@@ -171,8 +172,6 @@ export type Authorize = (
   guard: RoleGuard | PermissionGuard,
   context: Record<string, unknown>
 ) => Promise<Record<string, unknown>>;
-
-const DEVELOPMENT_ENVS = new Set(["development", "test", "lyn-test"]);
 
 export const CLIENT_IP_HEADER = "x-lyn-client-ip";
 
@@ -458,7 +457,7 @@ export const authFeature: FeatureDefinition = (config) => {
   return {
     env: { ...definition.env, ...AUTH_ENV_CONFIG },
     create: ({ app, own, context }) => {
-      const strict = !DEVELOPMENT_ENVS.has(app.nodeEnv);
+      const strict = isStrictNodeEnv(app.nodeEnv);
       const secret = own.secret as string;
       const baseURL = own.url as string;
       assertSecret(secret, "BETTER_AUTH_SECRET");

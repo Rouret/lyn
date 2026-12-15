@@ -101,6 +101,30 @@ interrupt your code, but it aborts the handler's
 [`signal`](handlers.md#timeouts-and-cancellation) and, with a database,
 Postgres cancels the running query.
 
+## Security headers
+
+Every response, errors included, carries headers that tell browsers to
+lock it down:
+
+| Header | Value |
+| --- | --- |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `no-referrer` |
+| `X-Frame-Options` | `DENY` |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains`, only when `NODE_ENV` is not `development` or `test` |
+
+A header your handler sets wins. To serve HTML, set your own
+`Content-Security-Policy`:
+
+```ts
+app.get("/", ({ set }) => {
+  set.headers.set("Content-Type", "text/html; charset=utf-8");
+  set.headers.set("Content-Security-Policy", "default-src 'self'");
+  return "<h1>Hello</h1>";
+});
+```
+
 ## Stopping
 
 `stop()` stops the server, then closes the database connection.
