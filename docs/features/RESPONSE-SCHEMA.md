@@ -22,11 +22,13 @@ verified_sha:
 - AC-6 The OpenAPI success response of a route with `response` carries `content["application/json"].schema`, the schema's JSON Schema (output side); routes without `response` are unchanged.
 
 ## Driving
-1. `app.handle(new Request(...))` on an app built with `TEST_LYN_CONFIG` (unverified: to prove)
-2. A row read from the test Postgres database, returned through a `response` schema (unverified: to prove)
+1. `app.handle(new Request(...))` on an app built with `TEST_LYN_CONFIG` (verified)
+2. A row read from the test Postgres database, returned through a `response` schema (verified)
 Evidence: status and JSON body of the response, captured log lines, `tsc --noEmit` on the type cases.
 
 ## Integration
 Recipe: CLAUDE.md, sections "Request lifecycle" and "OpenAPI".
 
 ## Pitfalls
+- The schema is parsed synchronously: an async refinement or transform throws and ends in the generic 500.
+- A `DELETE` route keeps its default `204`, so the documented response content is never sent unless the handler sets another status.
