@@ -1,4 +1,4 @@
-import { ZodBoolean, ZodNumber, ZodOptional, type ZodType } from "zod";
+import { ZodBoolean, ZodDefault, ZodNumber, ZodOptional, type ZodType } from "zod";
 
 const BOOLEAN_VALUES: Record<string, boolean> = {
   true: true,
@@ -9,11 +9,11 @@ const BOOLEAN_VALUES: Record<string, boolean> = {
 
 const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
-export const unwrapOptional = (field: ZodType): ZodType =>
-  field instanceof ZodOptional ? (field.unwrap() as ZodType) : field;
+export const unwrapField = (field: ZodType): ZodType =>
+  field instanceof ZodOptional || field instanceof ZodDefault ? (field.unwrap() as ZodType) : field;
 
 export const coerceValue = (field: ZodType, rawValue: string): unknown => {
-  const fieldType = unwrapOptional(field);
+  const fieldType = unwrapField(field);
 
   if (fieldType instanceof ZodNumber) {
     if (!DECIMAL_NUMBER.test(rawValue)) return rawValue;

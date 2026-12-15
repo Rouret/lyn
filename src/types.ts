@@ -144,15 +144,10 @@ export type BodyContext<TSchema extends PotentialAnySchema> =
       }
     : {};
 
-type ParamPrimitive = z.ZodString | z.ZodNumber;
-
-type QueryPrimitive =
-  | z.ZodString
-  | z.ZodNumber
-  | z.ZodBoolean
-  | z.ZodOptional<z.ZodString>
-  | z.ZodOptional<z.ZodNumber>
-  | z.ZodOptional<z.ZodBoolean>;
+type ParamPrimitive = z.ZodString | z.ZodStringFormat | z.ZodNumber | z.ZodEnum;
+type QueryScalar = ParamPrimitive | z.ZodBoolean;
+type QueryValue = QueryScalar | z.ZodArray<QueryScalar>;
+type QueryPrimitive = QueryValue | z.ZodOptional<QueryValue> | z.ZodDefault<QueryValue>;
 
 export type ParamsSchema = z.ZodObject<Record<string, ParamPrimitive>> | undefined;
 export type QuerySchema =

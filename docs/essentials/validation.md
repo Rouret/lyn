@@ -74,14 +74,21 @@ curl -H "Content-Type: application/json" -d '{"name":"Ada"}' localhost:3000/user
 ## Params
 
 Path parameters always arrive as strings. Declare them with a `z.object`
-whose fields are `z.string()` or `z.number()`; numbers are converted
-before validation.
+whose fields are `z.string()`, a string format such as `z.uuid()`,
+`z.number()` or `z.enum()`; numbers are converted before validation.
 
 ```ts
 .get("/users/:userId/posts/:slug", ({ params }) => getPost(params.userId, params.slug), {
   params: z.object({
     userId: z.number().int().positive(), // "42" → 42, "abc" → 400
     slug: z.string().min(3),             // "007" stays "007"
+  }),
+})
+
+.get("/events/:kind/:id", ({ params }) => getEvent(params.kind, params.id), {
+  params: z.object({
+    kind: z.enum(["talk", "workshop"]), // "meetup" → 400
+    id: z.uuid(),                       // "not-a-uuid" → 400
   }),
 })
 ```
@@ -98,28 +105,20 @@ new Lyn().get("/users/:id", handler, {
 
 Parameters you don't declare are not on `params`.
 
-::: warning String formats in params and query
-`params` and `query` accept `z.string()`, not Zod 4's top-level formats
-such as `z.uuid()` or `z.email()`. Use the method form instead:
-
-```ts
-params: z.object({ id: z.string().uuid() })  // ✅
-params: z.object({ id: z.uuid() })           // type error
-```
-
-The body accepts any Zod schema, formats included.
-:::
-
 ## Query
 
-Declare the query string with a `z.object` whose fields are `z.string()`,
-`z.number()` or `z.boolean()`, each optionally `.optional()`.
+Declare the query string with a `z.object` whose fields are
+`z.string()`, a string format such as `z.uuid()` or `z.iso.datetime()`,
+`z.number()`, `z.boolean()`, `z.enum()`, or a `z.array()` of one of them.
+Any field may be `.optional()` or have a `.default()`; `query` is typed
+from the schema, so a field with a default is always set in the handler.
 
 ```ts
-.get("/search", ({ query }) => search(query.q, query.page), {
+.get("/search", ({ query }) => search(query.q, query.sort, query.page), {
   query: z.object({
     q: z.string(),
-    page: z.number().int().optional(),
+    sort: z.enum(["relevance", "date"]).optional(),
+    page: z.number().int().default(1),
   }),
 })
 ```
@@ -127,6 +126,8 @@ Declare the query string with a `z.object` whose fields are `z.string()`,
 ```bash
 curl "localhost:3000/search?q=bun&page=2"
 # query = { q: "bun", page: 2 }
+curl "localhost:3000/search?q=bun"
+# query = { q: "bun", page: 1 }
 ```
 
 Values are converted to the field's type before validation:
@@ -137,18 +138,26 @@ Values are converted to the field's type before validation:
 | `z.number()` | a plain decimal, such as `42`, `-1.5` or `.5`. Hex (`0x10`), exponents (`1e2`) and blanks fail |
 | `z.boolean()` | `true` / `1` and `false` / `0`; anything else fails |
 
+An array field reads every value of its key, each converted like the
+element type:
+
+```ts
+query: z.object({ ids: z.array(z.number()), tags: z.array(z.string()).optional() })
+// ?ids=1&ids=2&tags=coast → { ids: [1, 2], tags: ["coast"] }
+// ?ids=3                  → { ids: [3] }
+```
+
 A request gets `400 VALIDATION` when a required key is missing, a value
-has the wrong type, a key is sent twice (`?tag=a&tag=b`) or a refinement
-fails.
+has the wrong type, a key that is not an array field is sent twice
+(`?tag=a&tag=b` on `z.string()`) or a refinement fails.
 
 - Keys not in the schema are ignored.
 - An optional key that isn't sent is absent from `query`
-  (`"page" in query` is `false`).
+  (`"page" in query` is `false`); a key with a `.default()` gets its
+  default.
 
 ::: info Not supported yet
 - Validating headers and cookies.
 - Validating the response body.
-- Array values in the query string.
-- `z.enum()`, `.default()` and top-level string formats (`z.uuid()`) in
-  params and query.
+- Objects and nested arrays in the query string.
 :::

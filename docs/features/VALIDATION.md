@@ -21,7 +21,7 @@ verified_sha: pending
 - AC-5 Types still refuse objects, nested arrays and non-primitive fields in query and params.
 
 ## Steering
-1. `app.handle(new Request(...))` on an app built with `TEST_LYN_CONFIG` (unverified: to prove)
+1. `app.handle(new Request(...))` on an app built with `TEST_LYN_CONFIG` (verified)
 Proof: status and JSON body of the response, and `tsc --noEmit` on the type cases.
 
 ## Integration
