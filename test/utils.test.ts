@@ -7,5 +7,6 @@ describe("Unit tests for utils", () => {
     expect(getDefaultStatusFromMethod("DELETE")).toBe(204);
     expect(getDefaultStatusFromMethod("POST")).toBe(201);
     expect(getDefaultStatusFromMethod("PUT")).toBe(200);
+    expect(getDefaultStatusFromMethod("PATCH")).toBe(200);
   });
 });
