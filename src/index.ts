@@ -55,11 +55,11 @@ import {
 import { createRouter } from "#lyn/router";
 import { forgetOnShutdownSignal, stopOnShutdownSignal } from "#lyn/shutdown";
 import type {
+  AnyRoute,
   LynConfig,
   ParamsSchema,
   PotentialAnySchema,
   QuerySchema,
-  Route,
   RouteHandler,
   RoutePath,
   Validation,
@@ -116,7 +116,7 @@ class Lyn<
   private baseUrl: string | null = null;
   private status: ServerStatus = "stopped";
   private config: LynConfig<TEnvConfig, TSchema, TAuth>;
-  private readonly features: Feature[];
+  private readonly features: (Feature & { name: string })[];
   private readonly reservedPrefixes: ReservedPrefix[];
   private readonly guards: RouteGuards | undefined;
   private readonly hasRequestGuards: boolean;
@@ -168,7 +168,7 @@ class Lyn<
         context: this.appContext,
       });
       Object.assign(this.appContext, feature.context);
-      return feature;
+      return { name: setup.name, ...feature };
     });
     this.hasRequestGuards = this.features.some((feature) => feature.onRequest);
     const guardFeature = this.features.find((feature) => feature.authenticate);
@@ -176,11 +176,8 @@ class Lyn<
       authenticate: guardFeature.authenticate!,
       authorize: guardFeature.authorize,
     };
-    this.reservedPrefixes = this.features.flatMap((feature, index) =>
-      (feature.reservedPrefixes ?? []).map((prefix) => ({
-        prefix,
-        owner: featureSetups[index]!.name,
-      }))
+    this.reservedPrefixes = this.features.flatMap((feature) =>
+      (feature.reservedPrefixes ?? []).map((prefix) => ({ prefix, owner: feature.name }))
     );
     for (const route of this.features.flatMap((feature) => feature.routes ?? []))
       this.router.add(route);
@@ -279,7 +276,7 @@ class Lyn<
     return this;
   }
 
-  private addRoute(route: Route<any, any, any, any>) {
+  private addRoute(route: AnyRoute) {
     const reservedBy = this.reservedPrefixes.find(({ prefix }) => isUnderPrefix(route.path, prefix));
     if (reservedBy)
       throw new Error(

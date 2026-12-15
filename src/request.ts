@@ -14,7 +14,7 @@ import {
   REQUEST_ID_HEADER,
   type RequestLogger,
 } from "#lyn/request-log";
-import type { Route, RouteHandlerBodyResponse, SetDefinition } from "#lyn/types";
+import type { AnyRoute, RouteHandlerBodyResponse, SetDefinition } from "#lyn/types";
 import { readJsonBody } from "#lyn/body";
 import { parseParams } from "#lyn/params";
 import { parseQuery } from "#lyn/query";
@@ -33,7 +33,6 @@ import type { ZodSafeParseResult } from "zod";
                            | (on error)                                 |
                            -> handleError ------------------------------
  */
-type AnyRoute = Route<any, any, any, any>;
 
 export type RouteGuards = { authenticate: Authenticate; authorize?: Authorize };
 

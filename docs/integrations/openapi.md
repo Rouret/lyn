@@ -24,16 +24,22 @@ option, no such route exists.
 
 Every route you declare, with:
 
-- its path, `:id` written as `{id}`;
+- its path, `:id` written as `{id}`, and a trailing `*` as `{wildcard}`
+  (a string path parameter named `wildcard`);
 - each path parameter, required, typed from `params`;
 - each query parameter from `query`, required unless the field is
   `.optional()`;
-- the JSON request body from `body`, as JSON Schema;
+- the JSON request body from `body`, as JSON Schema; a field with
+  `.default()` is optional, since the client may leave it out;
 - the default success status of the method (`200` for GET and PUT, `201`
   for POST, `204` for DELETE).
 
+For now only that success response is described: error responses,
+response bodies and authentication requirements are not documented yet.
 The document route itself and the authentication routes are not listed.
-Error responses and response bodies are not described yet.
+
+The document is public: no `auth` guard protects it, so anyone who can
+reach your API can read it.
 
 ## Options
 

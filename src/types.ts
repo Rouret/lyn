@@ -235,3 +235,5 @@ export type Route<
   validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined>;
   method: LynSupportedMethods;
 };
+
+export type AnyRoute = Route<any, any, any, any>;

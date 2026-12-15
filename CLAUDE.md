@@ -371,12 +371,13 @@ Disabled unless `config.openapi` is set. Serves `GET <path>` (default
 after the constructor, so `Lyn.addRoute` passes each one to every
 feature's `onRoute`; feature routes never go through it, so the document
 lists only user routes. The document is built on each request: paths
-`:id` → `{id}`, path params (required, `{ type: "string" }` without a
+`:id` → `{id}` and a trailing `*` → `{wildcard}`, path params (required, `{ type: "string" }` without a
 params schema), query params (required unless `.optional()`, unwrapped
 with `unwrapOptional` from `coerce.ts`), `requestBody` from
 `z.toJSONSchema(body)`, and only the method's default status in
 `responses`. `toJSONSchema` runs with `unrepresentable: "any"`, so a
-transform never turns the spec into a 500.
+transform never turns the spec into a 500, and `io: "input"`, so a
+`.default()` field is not required.
 
 ### Rate limit (`src/features/rate-limit.ts`)
 

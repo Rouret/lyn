@@ -1,6 +1,6 @@
 import { unwrapOptional } from "#lyn/coerce";
 import type { FeatureDefinition } from "#lyn/features/feature";
-import type { Route } from "#lyn/types";
+import type { AnyRoute } from "#lyn/types";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
 import z, { type ZodType } from "zod";
 
@@ -11,7 +11,6 @@ export type OpenApiConfig = {
   info: { title: string; version: string };
 };
 
-type AnyRoute = Route<any, any, any, any>;
 type JsonSchema = Record<string, unknown>;
 type Parameter = {
   name: string;
@@ -30,16 +29,21 @@ const DEFAULT_PATH = "/openapi.json";
 const JSON_MEDIA_TYPE = "application/json";
 const SUCCESS_DESCRIPTION = "Success";
 const PATH_PARAM = /:([^/]+)/g;
+const WILDCARD_SEGMENT = /\/\*$/;
+const WILDCARD_PARAM = "wildcard";
 const UNTYPED_PATH_PARAM: JsonSchema = { type: "string" };
 
 const toJsonSchema = (schema: ZodType): JsonSchema =>
-  z.toJSONSchema(schema, { unrepresentable: "any" });
+  z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
 
-const toOpenApiPath = (path: string) => path.replace(PATH_PARAM, "{$1}");
+const toOpenApiPath = (path: string) =>
+  path.replace(PATH_PARAM, "{$1}").replace(WILDCARD_SEGMENT, `/{${WILDCARD_PARAM}}`);
 
 const pathParameters = (route: AnyRoute): Parameter[] => {
   const shape: Record<string, ZodType> = route.validation?.params?.shape ?? {};
-  return [...route.path.matchAll(PATH_PARAM)].map(([, name = ""]) => {
+  const names = [...route.path.matchAll(PATH_PARAM)].map(([, name = ""]) => name);
+  if (WILDCARD_SEGMENT.test(route.path)) names.push(WILDCARD_PARAM);
+  return names.map((name) => {
     const field = shape[name];
     return {
       name,
