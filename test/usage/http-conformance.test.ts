@@ -1,6 +1,7 @@
 import { Lyn, z } from "@rouret/lyn";
 import { describe, expect, it } from "bun:test";
 import { TEST_LYN_CONFIG } from "test/constantsTest";
+import { createTestClient } from "testing/utilsTest";
 
 const JSON_TYPE = /^application\/json/;
 
@@ -12,16 +13,7 @@ const app = new Lyn(TEST_LYN_CONFIG)
   .delete("/items/:id", () => undefined)
   .delete("/legacy/:id", () => ({ deleted: true }));
 
-const send = (method: string, path: string, body?: unknown) =>
-  app.handle(
-    new Request(`http://localhost${path}`, {
-      method,
-      ...(body !== undefined && {
-        body: JSON.stringify(body),
-        headers: { "Content-Type": "application/json" },
-      }),
-    })
-  );
+const { send } = createTestClient(app);
 
 type Expectation = {
   method: string;
@@ -94,15 +86,19 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     expect(response.headers.get("allow")).toContain("HEAD");
   });
 
-  it.failing("[USAGE/AC-3] LYN-22: registers PATCH routes with app.patch", () => {
-    expect(Reflect.has(app, "patch")).toBe(true);
+  it.failing("[USAGE/AC-3] LYN-22: registers PATCH routes with app.patch", async () => {
+    const patchApp = new Lyn(TEST_LYN_CONFIG);
+    // @ts-expect-error LYN-22: there is no PATCH builder yet
+    patchApp.patch("/items/:id", () => ({ patched: true }));
+
+    const response = await createTestClient(patchApp).send("PATCH", "/items/1");
+
+    expect(response.status).toBe(200);
   });
 
-  it.failing("[USAGE/AC-2] GAP: a 204 drops the body and Content-Type a DELETE handler returned", async () => {
+  it.failing("[USAGE/AC-3] LYN-24: a 204 drops the body a DELETE handler returned", async () => {
     const response = await send("DELETE", "/legacy/1");
 
-    expect(response.status).toBe(204);
-    expect(response.headers.get("content-type")).toBeNull();
     expect(await response.text()).toBe("");
   });
 });

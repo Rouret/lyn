@@ -20,6 +20,7 @@ export const createTestClient = (app: HandlesRequests) => {
     );
 
   return {
+    send,
     get: (path: string) => send("GET", path),
     post: (path: string, body?: unknown) => send("POST", path, body),
     put: (path: string, body?: unknown) => send("PUT", path, body),

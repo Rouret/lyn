@@ -95,20 +95,39 @@ describe("[USAGE/AC-1] public API profile", () => {
     expect(document.paths["/alerts"]?.post?.responses).toHaveProperty("400");
   });
 
-  it.failing("[USAGE/AC-3] LYN-19: reads z.enum, .default() and z.array fields from the query", async () => {
+  it("[USAGE/AC-3] LYN-19: reads a z.enum field from the query, refused by the types only", async () => {
     const app = new Lyn(TEST_LYN_CONFIG).get(
       "/cities",
       // @ts-expect-error LYN-19: the schema below is refused, so ctx.query is not typed
       ({ query }) => query,
-      {
-        // @ts-expect-error LYN-19: query fields are limited to string, number and boolean
-        query: z.object({ sort: z.enum(["name", "size"]), page: z.number().default(1), tags: z.array(z.string()) }),
-      }
+      // @ts-expect-error LYN-19: query fields are limited to string, number and boolean
+      { query: z.object({ sort: z.enum(["name", "size"]) }) }
     );
 
-    const response = await app.handle(request("/cities?sort=name&page=2&tags=coast"));
+    expect(await (await app.handle(request("/cities?sort=size"))).json()).toEqual({ sort: "size" });
+  });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ sort: "name", page: 2, tags: ["coast"] });
+  it.failing("[USAGE/AC-3] LYN-19: coerces a .default() number from the query", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).get(
+      "/cities",
+      // @ts-expect-error LYN-19: the schema below is refused, so ctx.query is not typed
+      ({ query }) => query,
+      // @ts-expect-error LYN-19: .default() is not unwrapped like .optional()
+      { query: z.object({ page: z.number().default(1) }) }
+    );
+
+    expect(await (await app.handle(request("/cities?page=2"))).json()).toEqual({ page: 2 });
+  });
+
+  it.failing("[USAGE/AC-3] LYN-19: reads a single value of a z.array query field as an array", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).get(
+      "/cities",
+      // @ts-expect-error LYN-19: the schema below is refused, so ctx.query is not typed
+      ({ query }) => query,
+      // @ts-expect-error LYN-19: repeated query values cannot be read as an array
+      { query: z.object({ tags: z.array(z.string()) }) }
+    );
+
+    expect(await (await app.handle(request("/cities?tags=coast"))).json()).toEqual({ tags: ["coast"] });
   });
 });

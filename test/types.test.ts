@@ -299,16 +299,3 @@ it("[USAGE/AC-4] LYN-19: refuses common zod schemas in query and params", () => 
   app.get("/kinds/:kind", () => "x", { params: z.object({ kind: z.enum(["talk", "workshop"]) }) });
   expect(true).toBe(true);
 });
-
-it("[USAGE/AC-3] types the known gaps of LYN-20, LYN-21 and LYN-22", () => {
-  const app = new Lyn(TEST_LYN_CONFIG).get("/events/:id", (context) => {
-    // @ts-expect-error LYN-20: ctx.params only exists with a params schema
-    context.params.id;
-    return "x";
-  });
-  // @ts-expect-error LYN-21: LynError is not exported yet
-  type _LynError = import("@rouret/lyn").LynError;
-  // @ts-expect-error LYN-22: there is no PATCH builder yet
-  const patch = () => app.patch("/events/:id", () => "x");
-  expect(patch).toThrow();
-});

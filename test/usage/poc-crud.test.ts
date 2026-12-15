@@ -141,6 +141,9 @@ describe("[USAGE/AC-3] POC CRUD known gaps", () => {
   });
 
   it.failing("[USAGE/AC-3] LYN-21: exports LynError from @rouret/lyn", () => {
-    expect(Object.keys(lyn)).toContain("LynError");
+    // @ts-expect-error LYN-21: LynError is not exported yet
+    const { LynError } = lyn;
+
+    expect(LynError).toBeFunction();
   });
 });
