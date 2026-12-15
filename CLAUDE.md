@@ -428,9 +428,12 @@ change ships with `@ts-expect-error` / `satisfies` cases in
 - `scripts/check-package.ts` packs the tarball, runs publint and attw
   (`esm-only` profile) on it, installs it in a temp consumer project and
   checks: `lyn auth generate`, that `dist/index.js` and its chunks import
-  nothing from better-auth, consumer `tsc` (a `@ts-expect-error` fails if
-  Lyn's types fall back to `any`, auth guards included), one request
-  through `app.handle()` with pretty logs, the JSON patch on the
+  nothing from better-auth, one copy each of better-auth,
+  `@better-auth/core` and drizzle-orm, one logger and one request-log
+  storage across entries, consumer `tsc` (a `@ts-expect-error` fails if
+  Lyn's types fall back to `any`, auth guards included), requests
+  through `app.handle()` with pretty logs (auth included, with a plugin
+  imported from `@rouret/lyn/auth`), the JSON patch on the
   consumer's drizzle-orm (one instance), `lyn --help` and `lyn db generate`
   with a `lyn.config.ts`, the consumer having no drizzle-kit of its own. Run it after any change to
   the build, `package.json` or an entry point.
@@ -616,12 +619,9 @@ the bad ones, and check that the good ones are still true.
 
 ## Git and commits
 
-- **Never commit, push, amend or rebase without the maintainer's explicit
-  approval for that specific action.** Prepare the changes, show them, and wait.
-  Approval for one commit does not extend to the next.
-- **No branches, local or remote.** All work is committed directly on `main`
-  and the history stays linear. This overrides any default "branch first"
-  behaviour of your tooling.
+- Tickets go through the factory (section Factory below): one `ticket/<ID>`
+  branch and one pull request per ticket, squash-merged by the maintainer, so
+  `main` stays linear.
 - **No AI attribution in commits**: no `Co-Authored-By: Claude …` (or any
   other agent) trailer, no "Generated with" line. The maintainer is the sole
   author. This overrides any default attribution of your tooling.
@@ -651,8 +651,8 @@ the bad ones, and check that the good ones are still true.
   `auth`, `types`.
 - Any change to the public API or behaviour that can break users gets `!`
   after the type and a `BREAKING CHANGE:` footer, even before 1.0.
-- One logical change per commit. Tests go in the same commit as the code they
-  cover; docs describing a change go with it or in a dedicated `docs` commit.
+- One logical change per commit. Docs describing a change go with it or in a
+  dedicated `docs` commit.
 - Before committing: `bun run test`, `bunx tsc --noEmit` and `bun run deadcode`
   must pass (or the remaining knip findings must be pre-existing and stated).
 
@@ -664,3 +664,25 @@ project, publish to npm, auth (email + password, social, magic link,
 email codes, two-factor, passkeys, bearer, roles, organizations, API keys,
 JWT).
 Todo: Redis rate-limit storage for auth, security checklist.
+
+## Factory
+
+- factory-version: 2.2.0
+- Humain : Lucas
+- Forge : github
+- Tracker : hall, projet LYN. Statuts : prêt = `todo`, en cours = `doing`, à reviewer = `review`, renvoyé = `changes_requested`, à merger = `ready_to_merge`, bloqué = `blocked`, fait = `done`. Labels : aucun.
+- Branche principale : `main`. Feature map : `docs/features/` (une fiche par feature du framework, créée au premier ticket qui la touche).
+- Worktree : `<dossier parent>/.worktrees/<dépôt>-<ID>`.
+
+### Démarrage d'un worktree
+
+1. `bun install`.
+2. `docker compose up -d --wait postgres-test` : base de test sur le port 54329, en tmpfs, partagée entre worktrees. Un seul ticket lance `test:db` à la fois.
+
+### Vérifications
+
+- Lint, types et TU : `bunx tsc --noEmit && bun run deadcode && bun run test`.
+- E2E : `bun run test:db`, tests dans `test`, titres `[<ID fiche>/AC-n]`. Un E2E construit l'app avec `TEST_LYN_CONFIG` et passe par `createTestClient(app)` ou `app.handle(new Request(...))`, jamais par un serveur (section « Testing »).
+- Formats exigés : aucun, Lyn n'a pas d'écran.
+- Ce qui prouve un ticket ici : le comportement observé par une requête sur une vraie app Lyn, base Postgres de test comprise, plus types et knip au vert.
+- Dossier de tests pour `factory.py freeze`, `manifest` et `lint` : `test`.
