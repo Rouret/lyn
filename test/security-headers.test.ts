@@ -51,6 +51,7 @@ describe("security headers", () => {
     ]);
 
     expect(responses.map((response) => response.status)).toEqual([404, 405, 400, 500]);
+    expect(await responses[2]!.clone().json()).toMatchObject({ code: "VALIDATION" });
     for (const response of responses) expect(securityHeadersOf(response)).toEqual(SECURITY_HEADERS);
   });
 
