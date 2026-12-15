@@ -22,11 +22,12 @@ Constructor option `cors: CorsConfig | ((env) => CorsConfig)`, where `env` is th
 - AC-5 The feedback-board example builds `cors` from its typed env; no `TODO(lyn) LYN-26` left.
 
 ## Driving
-1. `NODE_ENV=lyn-test bun test test/cors-env.test.ts` (unverified: to prove)
+1. `NODE_ENV=lyn-test bun test test/cors-env.test.ts` (verified)
 Evidence: the CORS headers of a real app built from an env variable, and the construction errors.
 
 ## Integration
 Recipe: CLAUDE.md, sections "Features" and "CORS".
 
 ## Pitfalls
-- The function runs once, after the env is parsed: every reader of `cors` (cors feature, auth checks) must see the resolved object.
+- The function runs once per app, after the env is parsed, though the cors feature and auth's checks both read it (test "calls the function once when auth also reads it").
+- The cors error is reported before auth's for `origin: "*"` with `credentials` (test "reports the cors error before the auth error").
