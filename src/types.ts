@@ -36,7 +36,8 @@ export type LynConfig<
   /**
    * Cross-origin requests from browsers. Disabled when omitted: no CORS
    * header is sent and only same-origin pages can call the API. A function
-   * receives the parsed `app.env` and is called once, at construction.
+   * receives the parsed `app.env` and is called once, when the app is
+   * built, never per request.
    * @example
    * new Lyn({ cors: { origin: ["https://app.example.com"], credentials: true } })
    */

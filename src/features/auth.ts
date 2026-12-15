@@ -244,10 +244,9 @@ const assertServerConfig = (
 };
 
 const warnAboutUntrustedCorsOrigins = (
-  cors: CorsConfig | undefined,
+  origins: CorsConfig["origin"] | undefined,
   isTrustedOrigin: (origin: string) => boolean
 ) => {
-  const origins = cors?.origin;
   if (!Array.isArray(origins)) return;
   for (const origin of origins.filter((origin) => !isTrustedOrigin(origin)))
     internalLogger.warn(
@@ -419,7 +418,7 @@ const assertPinnedOptions = (context: AuthRuntimeContext, pinned: PinnedAuthOpti
 };
 
 const createAuthFeature = (
-  cors: CorsConfig | undefined,
+  corsOrigins: CorsConfig["origin"] | undefined,
   definition: LynAuthDefinition,
   build: AuthBuild
 ): Feature => {
@@ -442,7 +441,7 @@ const createAuthFeature = (
     onStart: async () => {
       const context = await auth.$context;
       assertPinnedOptions(context, build.pinned);
-      warnAboutUntrustedCorsOrigins(cors, (origin) => context.isTrustedOrigin(origin));
+      warnAboutUntrustedCorsOrigins(corsOrigins, (origin) => context.isTrustedOrigin(origin));
     },
     onStop: build.drainEmails,
   };
@@ -480,7 +479,7 @@ export const authFeature: FeatureDefinition = (config) => {
         strict,
         env: own,
       });
-      return createAuthFeature(cors, definition, build);
+      return createAuthFeature(cors?.origin, definition, build);
     },
   };
 };

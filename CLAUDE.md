@@ -420,7 +420,7 @@ per process: no shared store.
 ### CORS (`src/features/cors.ts`)
 
 Disabled unless `config.cors` is set (checked by `assertValidCorsConfig` in
-`corsFeature`'s `create`: `"*"` + `credentials` throws, so does `credentials`
+`resolveCorsConfig`: `"*"` + `credentials` throws, so does `credentials`
 without `allowedHeaders`). `Lyn.handle` passes every
 response, errors and 404/405 included, through `applyCors`: `Vary: Origin`
 unless origin is `"*"`; if the request `Origin` is allowed, sets
@@ -429,8 +429,9 @@ Allow-Origin (+ Allow-Credentials); on a preflight (OPTIONS + Request-Method
 echo of Request-Headers) and Max-Age (default 600); otherwise Expose-Headers.
 Refused origins get no CORS header but the request is still processed.
 `cors` may be a function of the typed `app.env` (`CorsOption`): the cors
-feature and auth's cors checks each resolve it in `create`, after the env
-is parsed, through `resolveCorsConfig`.
+feature and auth's cors checks both call `resolveCorsConfig` in `create`,
+after the env is parsed; it caches the result in a `WeakMap` keyed by the
+app's env object, so the function runs and is validated once per app.
 
 ### Typing
 
