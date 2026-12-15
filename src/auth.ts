@@ -15,7 +15,7 @@ import {
 } from "#lyn/features/auth";
 import { internalLogger } from "#lyn/logger";
 import { currentRequestLog } from "#lyn/request-log";
-import { apiKey, type ApiKeyOptions } from "@better-auth/api-key";
+import { apiKey, type ApiKeyConfigurationOptions, type ApiKeyOptions } from "@better-auth/api-key";
 import { passkey } from "@better-auth/passkey";
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -235,6 +235,8 @@ const DEFAULT_MAX_PASSWORD_LENGTH = 128;
 const FRESH_AGE_SECONDS = 60 * 60;
 const RESET_PASSWORD_TOKEN_SECONDS = 30 * 60;
 const SUPPORTED_AUTH_METHODS = new Set(["GET", "POST"]);
+// better-auth's own default, not exported by the plugin.
+const DEFAULT_API_KEY_HEADER = "x-api-key";
 const APPLE_ORIGIN = "https://appleid.apple.com";
 
 // OWASP baseline for argon2id: 19 MiB, 2 iterations.
@@ -300,6 +302,15 @@ const settingsOf = <T extends object>(value: true | T | undefined): T | undefine
   value === true ? ({} as T) : value;
 
 const emailAndPasswordSettings = (config: AuthConfig) => settingsOf(config.emailAndPassword);
+
+const apiKeySettings = (config: AuthConfig): ApiKeyConfigurationOptions | undefined =>
+  config.apiKey && { enableSessionForAPIKeys: true, ...settingsOf(config.apiKey) };
+
+const apiKeyHeadersOf = (config: AuthConfig): string[] => {
+  const settings = apiKeySettings(config);
+  if (!settings || settings.customAPIKeyGetter || settings.enableSessionForAPIKeys === false) return [];
+  return [settings.apiKeyHeaders ?? DEFAULT_API_KEY_HEADER].flat();
+};
 
 const requestOf = (context?: { request?: Request }) => context?.request;
 
@@ -396,7 +407,7 @@ const lynPlugins = (config: AuthConfig, emails: EmailQueue, appName: string, bas
           : undefined,
       }),
     config.admin && admin(settingsOf(config.admin)),
-    config.apiKey && apiKey({ enableSessionForAPIKeys: true, ...settingsOf(config.apiKey) }),
+    config.apiKey && apiKey(apiKeySettings(config)),
     config.passkey && passkey({ rpName: appName, rpID: new URL(baseURL).hostname }),
     config.jwt && jwt(),
   ];
@@ -587,6 +598,7 @@ export const defineAuth = <const TConfig extends AuthConfig>(
   return {
     basePath,
     cookieDomain: config.cookieDomain,
+    apiKeyHeaders: apiKeyHeadersOf(config),
     env: socialEnv(config.social),
     tables: () =>
       getAuthTables(
