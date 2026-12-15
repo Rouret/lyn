@@ -1,3 +1,4 @@
+import { LynConfigError } from "#lyn/config-error";
 import type { FeatureDefinition } from "#lyn/features/feature";
 import { HTTP_STATUS } from "#lyn/http-status";
 
@@ -24,11 +25,11 @@ const DEFAULT_MAX_AGE_SECONDS = 600;
 
 const assertValidCorsConfig = (config: CorsConfig) => {
   if (config.origin === "*" && config.credentials)
-    throw new Error(
+    throw new LynConfigError(
       'CORS origin "*" cannot be used with credentials: list the allowed origins instead'
     );
   if (config.credentials && !config.allowedHeaders)
-    throw new Error(
+    throw new LynConfigError(
       "CORS credentials require allowedHeaders: list the request headers the browser may send"
     );
 };

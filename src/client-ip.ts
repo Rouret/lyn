@@ -1,3 +1,4 @@
+import { LynConfigError } from "#lyn/config-error";
 export type ClientIpConfig =
   | "socket"
   | { header: "x-forwarded-for"; hops: number }
@@ -32,12 +33,12 @@ const fromHeader =
 export const createClientIpResolver = (config: ClientIpConfig = "socket"): ClientIpResolver => {
   if (config === "socket") return fromSocket;
   const header = config.header.trim().toLowerCase();
-  if (header === "") throw new Error("server.clientIp.header must be a non-empty header name");
+  if (header === "") throw new LynConfigError("server.clientIp.header must be a non-empty header name");
   if (header !== FORWARDED_FOR_HEADER) return fromHeader(header);
 
   const hops = "hops" in config ? config.hops : 0;
   if (!Number.isInteger(hops) || hops <= 0)
-    throw new Error(
+    throw new LynConfigError(
       "server.clientIp with x-forwarded-for needs hops: the number of proxies in front of the app (a positive integer)"
     );
   return fromForwardedFor(hops);

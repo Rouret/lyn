@@ -1,3 +1,4 @@
+import { LynConfigError } from "#lyn/config-error";
 const WILDCARD_BIND_HOSTS = new Set(["0.0.0.0", "::"]);
 const LOOPBACK_HOST_NAMES = ["127.0.0.1", "localhost", "::1"];
 const MAX_TCP_PORT = 65535;
@@ -7,7 +8,7 @@ export const resolveAllowedHosts = (
   configured?: readonly string[]
 ): ReadonlySet<string> => {
   if (configured?.length === 0)
-    throw new Error("server.allowedHosts must list at least one host");
+    throw new LynConfigError("server.allowedHosts must list at least one host");
 
   const names = [...(configured ?? LOOPBACK_HOST_NAMES)];
   if (!WILDCARD_BIND_HOSTS.has(bindHost)) names.push(bindHost);
@@ -16,7 +17,7 @@ export const resolveAllowedHosts = (
     names.map((host) => {
       const normalized = host.trim().toLowerCase();
       if (normalized === "")
-        throw new Error("server.allowedHosts must not contain a blank host");
+        throw new LynConfigError("server.allowedHosts must not contain a blank host");
       return normalized;
     })
   );

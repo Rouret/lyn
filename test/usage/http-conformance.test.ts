@@ -72,6 +72,24 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     if (expected.code) expect(JSON.parse(text)).toMatchObject({ code: expected.code });
   });
 
+  it("[USAGE/AC-7] answers errors with the same JSON Content-Type as successes", async () => {
+    const throwing = new Lyn(TEST_LYN_CONFIG).get("/boom", () => {
+      throw new Error("boom");
+    });
+    const responses = [
+      await send("GET", "/items"),
+      await send("GET", "/nope"),
+      await send("PATCH", "/items"),
+      await send("POST", "/items", { name: 1 }),
+      await createTestClient(throwing).send("GET", "/boom"),
+    ];
+
+    expect(responses.map((response) => response.status)).toEqual([200, 404, 405, 400, 500]);
+    expect(responses.map((response) => response.headers.get("content-type"))).toEqual(
+      Array(responses.length).fill("application/json")
+    );
+  });
+
   it.failing("[USAGE/AC-3] LYN-22: HEAD on a GET route answers like GET without a body", async () => {
     const response = await send("HEAD", "/items");
 

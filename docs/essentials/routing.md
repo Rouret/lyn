@@ -98,8 +98,8 @@ declared last.
 
 ## Mistakes caught at startup
 
-A badly declared route throws as soon as it is registered, before the
-server starts:
+A badly declared route throws a `LynConfigError` as soon as it is
+registered, before the server starts:
 
 | Mistake | Error |
 | --- | --- |

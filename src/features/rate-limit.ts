@@ -1,3 +1,4 @@
+import { LynConfigError } from "#lyn/config-error";
 import { TooManyRequestsError } from "#lyn/error";
 import { isPreflightRequest } from "#lyn/features/cors";
 import type { ClientInfo, FeatureDefinition } from "#lyn/features/feature";
@@ -27,7 +28,7 @@ const MAX_CLIENTS_PER_GENERATION = 100_000;
 
 const assertPositiveInteger = (value: number, name: string) => {
   if (!Number.isInteger(value) || value <= 0)
-    throw new Error(`rateLimit.${name} must be a positive integer`);
+    throw new LynConfigError(`rateLimit.${name} must be a positive integer`);
 };
 
 const keyByIp = (_request: Request, { ip }: ClientInfo) => ip;
