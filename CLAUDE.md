@@ -194,8 +194,9 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
   to the router. `addRoute` refuses user paths under a feature's
   `reservedPrefixes` (`isUnderPrefix` from `src/router.ts`, compared by
   segments: `/api/authors` is fine) and an `auth` guard when no feature
-  authenticates. `src/index.ts`, `src/request.ts` and `src/features/feature.ts`
-  never import the guard contract from auth: the guard is opaque to them.
+  authenticates. The guard hooks (`Authenticate`, `Authorize`) are declared
+  in `src/features/feature.ts`; it and `src/request.ts` import nothing from
+  auth, and the route's `validation.auth` value is opaque to them.
 
 ### Router (`src/router.ts`)
 
