@@ -94,8 +94,8 @@ To convert or check them, declare a `z.object` whose fields are
 })
 ```
 
-Each key of the schema must be a `:param` of the path. A typo is a type
-error, and is also caught when the route is registered, not on the first
+Each key of the schema must be a `:param` of the path. With a literal
+path, a typo is a type error; it is also caught when the route is registered, not on the first
 request:
 
 ```ts
