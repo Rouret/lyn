@@ -707,24 +707,24 @@ Todo: Redis rate-limit storage for auth.
 
 ## Factory
 
-- factory-version: 2.2.0
-- Humain : Lucas
-- Forge : github
-- Tracker : hall, projet LYN. Statuts : prêt = `todo`, en cours = `doing`, à reviewer = `review`, renvoyé = `changes_requested`, à merger = `ready_to_merge`, bloqué = `blocked`, fait = `done`. Labels : aucun.
-- Branche principale : `main`. Feature map : `docs/features/` (une fiche par feature du framework, créée au premier ticket qui la touche).
-- Worktree : `<dossier parent>/.worktrees/<dépôt>-<ID>`.
-- Language: everything that enters the repository (commits, docs, PR titles and bodies) is in English, including messages the factory suggests in French: the seal commit is `docs(features): seal <ID>`.
+- factory-version: 3.0.0
+- Human: Lucas
+- Forge: github
+- Tracker: hall, project LYN. Statuses: ready = `todo`, in progress = `doing`, in review = `review`, returned = `changes_requested`, to merge = `ready_to_merge`, blocked = `blocked`, done = `done`. Labels: none.
+- Main branch: `main`. Feature map: `docs/features/` (one card per framework feature, created by the first ticket that touches it).
+- Worktree: `<parent folder>/.worktrees/<repo>-<ID>`.
+- Language: everything that enters the repository (commits, docs, PR titles and bodies) is in English; the seal commit is `docs(features): seal <ID>`.
 - Sealing: never commit directly on `main`. The seal of a merged ticket ships in the next ticket's pull request.
 
-### Démarrage d'un worktree
+### Worktree startup
 
 1. `bun install`.
-2. `docker compose up -d --wait postgres-test` : base de test sur le port 54329, en tmpfs, partagée entre worktrees. Un seul ticket lance `test:db` à la fois.
+2. `docker compose up -d --wait postgres-test`: test database on port 54329, in tmpfs, shared between worktrees. Only one ticket runs `test:db` at a time.
 
-### Vérifications
+### Checks
 
-- Lint, types et TU : `bunx tsc --noEmit && bun run deadcode && bun run test`.
-- E2E : `bun run test:db`, tests dans `test`, titres `[<ID fiche>/AC-n]`. Un E2E construit l'app avec `TEST_LYN_CONFIG` et passe par `createTestClient(app)` ou `app.handle(new Request(...))`, jamais par un serveur (section « Testing »).
-- Formats exigés : aucun, Lyn n'a pas d'écran.
-- Ce qui prouve un ticket ici : le comportement observé par une requête sur une vraie app Lyn, base Postgres de test comprise, plus types et knip au vert.
-- Dossier de tests pour `factory.py freeze`, `manifest` et `lint` : `test`.
+- Lint, types and unit tests: `bunx tsc --noEmit && bun run deadcode && bun run test`.
+- E2E: `bun run test:db`, tests in `test`, titles `[<card ID>/AC-n]`. An E2E builds the app with `TEST_LYN_CONFIG` and goes through `createTestClient(app)` or `app.handle(new Request(...))`, never through a server (section "Testing").
+- Required formats: none, Lyn has no screen.
+- What proves a ticket here: the behaviour observed by a request on a real Lyn app, test Postgres database included, plus types and knip green.
+- Test folder for `factory.py freeze`, `manifest` and `lint`: `test`.
