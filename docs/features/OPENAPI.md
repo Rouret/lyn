@@ -3,7 +3,7 @@ id: OPENAPI
 from: []
 paths: [src/features/openapi.ts, src/features/feature.ts, src/index.ts, src/types.ts]
 verify: NODE_ENV=lyn-test bun test test/openapi.test.ts test/types.test.ts
-verified_sha:
+verified_sha: b12bba4
 ---
 # Spec OpenAPI depuis les schémas zod
 
