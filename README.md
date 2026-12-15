@@ -145,7 +145,7 @@ users, validation, transactions, CORS and tests.
 - [ ] Cache
 - [x] Authentication: email and password, social, magic links, codes, two-factor, passkeys
 - [x] Authorization: roles, organizations and permissions, API keys
-- [ ] Security checklist
+- [x] [Security checklist](https://rouret.github.io/lyn/guides/security-checklist)
 
 ## Contributing
 
