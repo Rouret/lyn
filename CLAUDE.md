@@ -696,7 +696,11 @@ the bad ones, and check that the good ones are still true.
   example) are listed in CONTRIBUTING.md, "Writing tests".
 - Every new or changed public API adds its scenario to `test/usage/`. A
   known gap, including a `TODO(lyn)` in the example, has a `test.failing`
-  case named after its fix ticket (`LYN-22: …`); the fix turns it into `test`.
+  case named after a short name of the gap (`no-public-lyn-error: …`, the
+  same name as in `TODO(lyn) no-public-lyn-error:`); the fix turns it into
+  `test`. Never put a tracker ticket ID (`LYN-n`) in a test name, a test or
+  a comment: tickets are the maintainer's own organisation, readers can't
+  follow them.
 - `test/usage/` imports `@rouret/lyn`, `@rouret/lyn/db` and `@rouret/lyn/auth`
   through the tsconfig `paths` alias to `src/` (no build needed);
   `dist/` stays covered by `check:package`.

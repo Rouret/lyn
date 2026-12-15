@@ -90,7 +90,7 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     );
   });
 
-  it("[USAGE/AC-3] LYN-22: HEAD on a GET route answers like GET without a body", async () => {
+  it("[USAGE/AC-3] HEAD on a GET route answers like GET without a body", async () => {
     const response = await send("HEAD", "/items");
 
     expect(response.status).toBe(200);
@@ -98,13 +98,13 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     expect(await response.text()).toBe("");
   });
 
-  it("[USAGE/AC-3] LYN-22: lists HEAD in Allow next to GET", async () => {
+  it("[USAGE/AC-3] lists HEAD in Allow next to GET", async () => {
     const response = await send("OPTIONS", "/items");
 
     expect(response.headers.get("allow")).toContain("HEAD");
   });
 
-  it("[USAGE/AC-3] LYN-22: registers PATCH routes with app.patch", async () => {
+  it("[USAGE/AC-3] registers PATCH routes with app.patch", async () => {
     const patchApp = new Lyn(TEST_LYN_CONFIG);
     patchApp.patch("/items/:id", () => ({ patched: true }));
 
@@ -113,7 +113,7 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     expect(response.status).toBe(200);
   });
 
-  it("[USAGE/AC-3] LYN-22: a 204 drops the body a DELETE handler returned", async () => {
+  it("[USAGE/AC-3] a 204 drops the body a DELETE handler returned", async () => {
     const response = await send("DELETE", "/legacy/1");
 
     expect(await response.text()).toBe("");

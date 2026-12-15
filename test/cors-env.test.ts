@@ -117,7 +117,7 @@ it("[CORS/AC-5] the example builds cors from its typed env", async () => {
   expect(app).toMatch(/cors: \(env\) =>/);
   expect(app).toContain("env.allowedOrigins");
   expect(app).not.toContain("Bun.env.ALLOWED_ORIGINS");
-  expect(app).not.toContain("LYN-26");
+  expect(app).not.toContain("TODO(lyn)");
 });
 
 describe("[CORS] cors function with auth", () => {

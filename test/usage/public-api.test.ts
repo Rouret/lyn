@@ -127,7 +127,7 @@ describe("[USAGE/AC-1] public API profile", () => {
 });
 
 describe("[USAGE/AC-3] public API known gaps", () => {
-  it("[USAGE/AC-3] LYN-25: falls back to the default of a missing env variable", () => {
+  it("[USAGE/AC-3] falls back to the default of a missing env variable", () => {
     delete Bun.env.LYN_USAGE_PORT;
 
     const app = new Lyn({
@@ -138,7 +138,7 @@ describe("[USAGE/AC-3] public API known gaps", () => {
     expect(app.env).toMatchObject({ port: 3000 });
   });
 
-  it("[USAGE/AC-3] LYN-26: builds the cors option from the typed app.env", async () => {
+  it("[USAGE/AC-3] builds the cors option from the typed app.env", async () => {
     Bun.env.LYN_USAGE_ORIGINS = FRONTEND;
     try {
       const app = new Lyn({
