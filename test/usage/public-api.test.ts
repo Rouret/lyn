@@ -127,7 +127,7 @@ describe("[USAGE/AC-1] public API profile", () => {
 });
 
 describe("[USAGE/AC-3] public API known gaps", () => {
-  it.failing("[USAGE/AC-3] LYN-25: falls back to the default of a missing env variable", () => {
+  it("[USAGE/AC-3] LYN-25: falls back to the default of a missing env variable", () => {
     delete Bun.env.LYN_USAGE_PORT;
 
     const app = new Lyn({

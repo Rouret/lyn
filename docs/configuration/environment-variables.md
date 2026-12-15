@@ -45,6 +45,24 @@ Bun loads `.env`, `.env.local` and `.env.<NODE_ENV>` automatically. Keep
 your values there.
 :::
 
+## Default values
+
+`default` gives the value to use when the variable is missing. It is typed
+by `type`: a number for `"number"`, a boolean for `"boolean"`, a string
+for `"string"` and `"url"`. The variable is then never `undefined` on
+`app.env`, even with `optional: true`.
+
+```ts
+env: {
+  port:  { name: "PORT",  type: "number",  default: 3000 },
+  debug: { name: "DEBUG", type: "boolean", default: false },
+}
+```
+
+A blank value (`PORT=`) counts as missing, so it takes the default. An
+invalid value (`PORT=abc`) is still refused: the default never hides a
+typo.
+
 ## Reading the values
 
 The parsed values are on `app.env`, typed from your declaration:
@@ -82,7 +100,3 @@ try {
   throw error;
 }
 ```
-
-::: info Not supported yet
-- Default values.
-:::

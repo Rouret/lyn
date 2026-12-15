@@ -519,9 +519,11 @@ change ships with `@ts-expect-error` / `satisfies` cases in
 
 ### Env (`src/env.ts`)
 
-`new Lyn({ env: { key: { name: "ENV_NAME", type: "string" | "number" | "boolean" | "url", minLength?, optional? } } })`
+`new Lyn({ env: { key: { name: "ENV_NAME", type: "string" | "number" | "boolean" | "url", minLength?, optional?, default? } } })`
 is merged with the built-in `{ nodeEnv: { name: "NODE_ENV", type: "string" } }`.
-All variables are parsed from `Bun.env`; blank values count as missing; any
+All variables are parsed from `Bun.env`; blank values count as missing and take
+the `default` when there is one (typed by `type`, not checked at run time;
+it removes `undefined` from the value's type); any
 failure throws one `LynEnvError` listing `NAME: missing` / `NAME: expected …`
 (never the value — it may be a secret). The library never calls `process.exit`.
 `Lyn<TEnvConfig>` is generic over the config, so the result on `app.env` is

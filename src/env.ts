@@ -2,14 +2,21 @@ import z from "zod";
 
 type EnvType = "string" | "number" | "boolean" | "url";
 
-type EnvVariable = {
+type EnvVariableBase = {
   name: string;
-  type: EnvType;
   /** Fewest characters accepted, for secrets. */
   minLength?: number;
-  /** Missing is allowed; the value is then `undefined`. */
+  /** Missing is allowed; the value is then `undefined`, unless there is a `default`. */
   optional?: boolean;
 };
+
+/** `default` is used when the variable is missing or blank. */
+type EnvVariable = EnvVariableBase &
+  (
+    | { type: "string" | "url"; default?: string }
+    | { type: "number"; default?: number }
+    | { type: "boolean"; default?: boolean }
+  );
 
 export type EnvConfig = Record<string, EnvVariable>;
 
@@ -19,7 +26,11 @@ type EnvValue<TVariable extends EnvVariable> =
       : TVariable["type"] extends "boolean"
         ? boolean
         : string)
-  | (TVariable["optional"] extends true ? undefined : never);
+  | (TVariable extends { default: unknown }
+      ? never
+      : TVariable["optional"] extends true
+        ? undefined
+        : never);
 
 type InferEnv<TConfig extends EnvConfig> = {
   [Key in keyof TConfig]: EnvValue<TConfig[Key]>;
@@ -64,10 +75,12 @@ const readEnv = (config: EnvConfig) => {
   const env: Record<string, unknown> = {};
   const problems: string[] = [];
 
-  for (const [key, { name, type, minLength, optional }] of Object.entries(config)) {
+  for (const [key, variable] of Object.entries(config)) {
+    const { name, type, minLength, optional } = variable;
     const rawValue = Bun.env[name];
     if (isBlank(rawValue)) {
-      if (!optional) problems.push(`${name}: missing`);
+      if (variable.default !== undefined) env[key] = variable.default;
+      else if (!optional) problems.push(`${name}: missing`);
       continue;
     }
     if (minLength !== undefined && rawValue!.length < minLength) {

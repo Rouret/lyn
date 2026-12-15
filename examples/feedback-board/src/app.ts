@@ -6,6 +6,7 @@ import { registerPostRoutes } from "./routes/posts";
 
 const envConfig = {
   allowedOrigins: { name: "ALLOWED_ORIGINS", type: "string" },
+  port: { name: "PORT", type: "number", default: 3000 },
 } as const;
 
 export type App = Lyn<typeof envConfig, typeof schema, typeof authConfig>;
