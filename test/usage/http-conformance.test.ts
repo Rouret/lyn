@@ -114,7 +114,7 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     expect(response.status).toBe(200);
   });
 
-  it.failing("[USAGE/AC-3] LYN-22: a 204 drops the body a DELETE handler returned", async () => {
+  it.failing("[USAGE/AC-3] LYN-24: a 204 drops the body a DELETE handler returned", async () => {
     const response = await send("DELETE", "/legacy/1");
 
     expect(await response.text()).toBe("");
