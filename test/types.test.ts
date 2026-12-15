@@ -283,19 +283,13 @@ it("[USAGE/AC-4] accepts common zod schemas in the body and types them", () => {
   expect(true).toBe(true);
 });
 
-it("[USAGE/AC-4] LYN-19: refuses common zod schemas in query and params", () => {
+it("[USAGE/AC-4] accepts common zod schemas in query and params", () => {
   const app = new Lyn(TEST_LYN_CONFIG);
-  // @ts-expect-error LYN-19: query fields are limited to string, number and boolean
   app.get("/events", () => "x", { query: z.object({ kind: z.enum(["talk", "workshop"]) }) });
-  // @ts-expect-error LYN-19: .default() is not unwrapped like .optional()
   app.get("/pages", () => "x", { query: z.object({ page: z.number().default(1) }) });
-  // @ts-expect-error LYN-19: repeated query values cannot be read as an array
   app.get("/tags", () => "x", { query: z.object({ tags: z.array(z.string()) }) });
-  // @ts-expect-error LYN-19: string formats are not ZodString
   app.get("/since", () => "x", { query: z.object({ since: z.iso.datetime() }) });
-  // @ts-expect-error LYN-19: string formats are not ZodString
   app.get("/events/:id", () => "x", { params: z.object({ id: z.uuid() }) });
-  // @ts-expect-error LYN-19: params fields are limited to string and number
   app.get("/kinds/:kind", () => "x", { params: z.object({ kind: z.enum(["talk", "workshop"]) }) });
   expect(true).toBe(true);
 });
