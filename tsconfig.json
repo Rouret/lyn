@@ -25,7 +25,13 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false,
-    "baseUrl": "."
+    "baseUrl": ".",
+    "paths": {
+      "@rouret/lyn": ["./src/index.ts"],
+      "@rouret/lyn/db": ["./src/db.ts"],
+      "@rouret/lyn/auth": ["./src/auth.ts"],
+      "@rouret/lyn/config": ["./src/config.ts"]
+    }
   },
   "exclude": ["node_modules", "examples", "dist"]
 }

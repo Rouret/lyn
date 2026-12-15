@@ -1,4 +1,4 @@
-// TODO(lyn): Lyn doesn't export LynError, so business errors are duck-typed.
+// TODO(lyn) LYN-21: Lyn doesn't export LynError, so business errors are duck-typed.
 export const httpError = (status: number, code: string, message: string) =>
   Object.assign(new Error(message), { isLynError: true, status, code });
 

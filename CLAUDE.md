@@ -648,6 +648,14 @@ the bad ones, and check that the good ones are still true.
   `delete Bun.env.X` rather than assigning `undefined`.
 - Every behaviour change ships with a test. Run `bun run test` and
   `bun run deadcode` before declaring work done.
+- The test levels (unit, types, usage, HTTP conformance, packed package,
+  example) are listed in CONTRIBUTING.md, "Writing tests".
+- Every new or changed public API adds its scenario to `test/usage/`. A
+  known gap, including a `TODO(lyn)` in the example, has a `test.failing`
+  case named after its fix ticket (`LYN-22: …`); the fix turns it into `test`.
+- `test/usage/` imports `@rouret/lyn`, `@rouret/lyn/db` and `@rouret/lyn/auth`
+  through the tsconfig `paths` alias to `src/` (no build needed);
+  `dist/` stays covered by `check:package`.
 
 ## Git and commits
 

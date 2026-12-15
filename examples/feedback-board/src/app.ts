@@ -11,7 +11,7 @@ const envConfig = {
 export type App = Lyn<typeof envConfig, typeof schema, typeof authConfig>;
 export type Db = App["db"];
 
-// TODO(lyn): the `cors` option can't use the typed `app.env`, so the
+// TODO(lyn) LYN-26: the `cors` option can't use the typed `app.env`, so the
 // origins are read from Bun.env a second time, unvalidated.
 const allowedOriginsFromEnv = () =>
   (Bun.env.ALLOWED_ORIGINS ?? "")

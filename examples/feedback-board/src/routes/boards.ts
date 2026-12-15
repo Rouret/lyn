@@ -17,7 +17,7 @@ const findBoardOrThrow = async (db: Db, slug: string) => {
   return board;
 };
 
-// TODO(lyn): query schemas don't accept z.enum() or .default(), so
+// TODO(lyn) LYN-19: query schemas don't accept z.enum() or .default(), so
 // `sort` and `status` are plain strings checked by hand.
 const oneOf = <T extends string>(
   allowed: readonly T[],
