@@ -1,7 +1,12 @@
 import type { EnvConfig, LynEnv } from "#lyn/env";
 import type { LynError } from "#lyn/error";
-import type { Authenticate, Authorize } from "#lyn/features/auth";
-import type { AnyRoute, LynConfig, LynSupportedMethods, RouteHandler } from "#lyn/types";
+import type {
+  AnyRoute,
+  LynConfig,
+  LynSupportedMethods,
+  RouteHandler,
+  SetDefinition,
+} from "#lyn/types";
 
 export type ClientInfo = {
   /** Client IP from `server.clientIp`, `undefined` when `handle()` runs without `{ ip }`. */
@@ -14,6 +19,20 @@ export type FeatureRoute = {
   handler: RouteHandler<undefined, undefined, undefined, {}>;
 };
 
+/** `guard` is the route's `validation.auth`, opaque to everyone but the feature reading it. */
+export type Authenticate = (
+  request: Request,
+  guard: unknown,
+  set: SetDefinition
+) => Promise<Record<string, unknown>>;
+
+/** Resolves to context added to the handler's; `undefined` when the guard needs no check. */
+export type Authorize = (
+  request: Request,
+  guard: unknown,
+  context: Record<string, unknown>
+) => Promise<Record<string, unknown>> | undefined;
+
 export type Feature = {
   context?: Record<string, unknown>;
   /** Routes the feature serves; user routes under `reservedPrefixes` are refused. */
@@ -21,7 +40,7 @@ export type Feature = {
   reservedPrefixes?: string[];
   /** Runs before validation on routes declaring `auth`. */
   authenticate?: Authenticate;
-  /** Runs after validation on routes declaring a role or permission guard. */
+  /** Runs after validation, with the validated input, on routes declaring `auth`. */
   authorize?: Authorize;
   /** Path written in the request log instead of the real one (it may hold a token). */
   logPath?: (pathname: string) => string | undefined;

@@ -16,7 +16,6 @@ import {
 } from "#lyn/features/database";
 import {
   authFeature,
-  isUnderPrefix,
   LynAuthError,
   NO_AUTH_MESSAGE,
   type AuthContext,
@@ -52,7 +51,7 @@ import {
   runWithRequestLog,
   type RequestLogger,
 } from "#lyn/request-log";
-import { createRouter } from "#lyn/router";
+import { createRouter, isUnderPrefix } from "#lyn/router";
 import { forgetOnShutdownSignal, stopOnShutdownSignal } from "#lyn/shutdown";
 import type {
   AnyRoute,

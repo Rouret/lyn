@@ -98,15 +98,18 @@ src/
   db.ts        public `@rouret/lyn/db` entry: re-exports drizzle-orm + drizzle-orm/pg-core (5 ambiguous types re-exported from pg-core)
   features/
     feature.ts   FeatureDefinition: config → { env?, create({ app, own, context }) → Feature } | undefined; Feature: { context?, routes?,
-                 reservedPrefixes?, authenticate?, logPath?, onRequest? (async), onStart?, onStop?, onResponse?, mapError?, onRoute? } — internal, not a public plugin API
+                 reservedPrefixes?, authenticate?, authorize?, logPath?, onRequest? (async), onStart?, onStop?, onResponse?, mapError?, onRoute? } — internal, not a public plugin API;
+                 Authenticate / Authorize take the route's validation.auth as an opaque `unknown` guard, so nothing here depends on auth
     auth.ts      authFeature (no runtime better-auth import): env (BETTER_AUTH_SECRET/URL/TRUSTED_ORIGINS), strict-env checks,
-                 GET+POST basePath/* routes, authenticate (getSession + Origin check), APIError mapping, logPath, pinned-options check,
+                 GET+POST basePath/* routes, authenticate (getSession + Origin check), authorize (role / permission guards, undefined for
+                 true / "optional"), APIError mapping, logPath, pinned-options check,
                  the auth types (LynAuthDefinition, AuthOf, AuthContext, GuardOf, GuardContext)
     cors.ts      CorsConfig, corsFeature (onResponse: actual + preflight headers)
     openapi.ts   OpenApiConfig, openapiFeature (GET path → OpenAPI 3.1 document of the user routes collected by onRoute, LynError responses, auth security schemes)
     rate-limit.ts  RateLimitConfig, rateLimitFeature (onRequest: fixed window per key, in memory, 429 + Retry-After)
     database.ts  DatabaseConfig, databaseFeature (DATABASE_URL env, Bun SQL, snake_case, ping / close, Postgres SQLSTATE → 409/400), DatabaseContext, DatabaseOf
-  router.ts    Segment trie: path validation, matching, params extraction
+  router.ts    Segment trie: path validation, matching, params extraction; isUnderPrefix (segment-wise prefix test, used for
+               reserved prefixes and auth's logPath)
   coerce.ts    coerceValue: plain decimal or boolean according to the zod field (unwraps .optional() / .default() with unwrapField; hex and exponents stay strings)
   query.ts     parseQuery: reads schema keys from URLSearchParams (getAll for z.array fields), coerceValue, safeParse
   params.ts    parseParams: coerceValue on router params, safeParse
@@ -189,8 +192,11 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 - The constructor creates features in order, each `create` receiving the
   context of the earlier ones (auth needs `db`), then adds their `routes`
   to the router. `addRoute` refuses user paths under a feature's
-  `reservedPrefixes` (compared by segments: `/api/authors` is fine) and an
-  `auth` guard when no feature authenticates.
+  `reservedPrefixes` (`isUnderPrefix` from `src/router.ts`, compared by
+  segments: `/api/authors` is fine) and an `auth` guard when no feature
+  authenticates. The guard hooks (`Authenticate`, `Authorize`) are declared
+  in `src/features/feature.ts`; it and `src/request.ts` import nothing from
+  auth, and the route's `validation.auth` value is opaque to them.
 
 ### Router (`src/router.ts`)
 
@@ -223,8 +229,9 @@ handleRequestLifecycle
        params → parseParams: coerce per field, safeParse                       → VALIDATION
        query  → parseQuery: coerce per field, safeParse (empty query allowed)  → VALIDATION
        auth   → only when validation.auth is set: feature.authenticate BEFORE body/params/query (401 / 403 CSRF),
-                its context (user, session) merged into the handler's; { role } / { permission } guards then run
-                feature.authorize AFTER validation (403, or 404 for non-members), adding organizationId
+                its context (user, session) merged into the handler's; feature.authorize then runs AFTER validation
+                with { ...appContext, ...validatedInput }: auth returns undefined for true / "optional" (nothing to check),
+                and checks { role } / { permission } guards (403, or 404 for non-members), adding organizationId
        return handler(context)   (408 after server.requestTimeoutMs, default 30s, which also aborts ctx.signal;
                                   the timer is armed only when the body is read or the handler returns a promise:
                                   a timer cannot interrupt synchronous code anyway. ctx.signal is a getter that

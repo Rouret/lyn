@@ -29,6 +29,12 @@ const createNode = (): RouteNode => ({
 const splitPath = (path: string): string[] =>
   path.split("/").filter((segment) => segment !== "");
 
+/** Compares whole segments: `/api/authors` is not under `/api/auth`. */
+export const isUnderPrefix = (path: string, prefix: string) => {
+  const pathSegments = splitPath(path);
+  return splitPath(prefix).every((segment, index) => pathSegments[index] === segment);
+};
+
 const decodeSegment = (segment: string): string => {
   try {
     return decodeURIComponent(segment);

@@ -1,11 +1,12 @@
 import { HTTP_STATUS } from "#lyn/http-status";
 import { ForbiddenError, LynError, NotFoundError, UnauthorizedError } from "#lyn/error";
 import type { EnvConfig } from "#lyn/env";
-import type { Feature, FeatureDefinition } from "#lyn/features/feature";
+import type { Authenticate, Authorize, Feature, FeatureDefinition } from "#lyn/features/feature";
 import type { Database, DatabaseSchema } from "#lyn/features/database";
 import { internalLogger } from "#lyn/logger";
 import { isStrictNodeEnv } from "#lyn/node-env";
-import type { LynConfig, SetDefinition } from "#lyn/types";
+import type { LynConfig } from "#lyn/types";
+import { isUnderPrefix } from "#lyn/router";
 
 export class LynAuthError extends Error {
   constructor(message: string) {
@@ -163,18 +164,6 @@ export type GuardContext<TAuth, TGuard> = TGuard extends "optional"
     : TGuard extends true | RoleGuard
       ? SignedIn<TAuth>
       : {};
-
-export type Authenticate = (
-  request: Request,
-  guard: AuthGuard,
-  set: SetDefinition
-) => Promise<{ user: unknown; session: unknown }>;
-
-export type Authorize = (
-  request: Request,
-  guard: RoleGuard | PermissionGuard,
-  context: Record<string, unknown>
-) => Promise<Record<string, unknown>>;
 
 export const CLIENT_IP_HEADER = "x-lyn-client-ip";
 
@@ -365,29 +354,41 @@ const organizationIdOf = (
 const rolesOf = (session: SessionRecord) =>
   (session.user.role ?? "").split(",").map((role) => role.trim());
 
+const checkGuard = async (
+  auth: AuthRuntime,
+  request: Request,
+  guard: RoleGuard | PermissionGuard,
+  context: Record<string, unknown>
+) => {
+  const session = context as unknown as SessionRecord;
+  if ("role" in guard) {
+    if (!rolesOf(session).includes(guard.role)) throw new ForbiddenError();
+    return {};
+  }
+
+  const organizationId = organizationIdOf(guard.organization, session, context);
+  if (!organizationId) throw notFound(request);
+  try {
+    const { success } = await auth.api.hasPermission!({
+      headers: request.headers,
+      body: { organizationId, permissions: guard.permission },
+    });
+    if (!success) throw new ForbiddenError();
+  } catch (error) {
+    if (isApiError(error) && error.body?.code === NOT_A_MEMBER) throw notFound(request);
+    throw error;
+  }
+  return { organizationId };
+};
+
+// `true` and "optional" are fully settled by authenticate.
+const isRoleOrPermissionGuard = (guard: unknown): guard is RoleGuard | PermissionGuard =>
+  typeof guard === "object" && guard !== null;
+
 const createAuthorize =
   (auth: AuthRuntime): Authorize =>
-  async (request, guard, context) => {
-    const session = context as unknown as SessionRecord;
-    if ("role" in guard) {
-      if (!rolesOf(session).includes(guard.role)) throw new ForbiddenError();
-      return {};
-    }
-
-    const organizationId = organizationIdOf(guard.organization, session, context);
-    if (!organizationId) throw notFound(request);
-    try {
-      const { success } = await auth.api.hasPermission!({
-        headers: request.headers,
-        body: { organizationId, permissions: guard.permission },
-      });
-      if (!success) throw new ForbiddenError();
-    } catch (error) {
-      if (isApiError(error) && error.body?.code === NOT_A_MEMBER) throw notFound(request);
-      throw error;
-    }
-    return { organizationId };
-  };
+  (request, guard, context) =>
+    isRoleOrPermissionGuard(guard) ? checkGuard(auth, request, guard, context) : undefined;
 
 const PINNED_CHECKS: [string, (context: AuthRuntimeContext, pinned: PinnedAuthOptions) => boolean][] = [
   ["advanced.disableCSRFCheck", (context) => !context.skipCSRFCheck && context.options.advanced?.disableCSRFCheck === false],
@@ -411,14 +412,6 @@ const assertPinnedOptions = (context: AuthRuntimeContext, pinned: PinnedAuthOpti
     throw new LynAuthError(
       `A plugin changed auth settings Lyn sets for security: ${changed.join(", ")}`
     );
-};
-
-const segmentsOf = (path: string) => path.split("/").filter(Boolean);
-
-export const isUnderPrefix = (path: string, prefix: string) => {
-  const prefixSegments = segmentsOf(prefix);
-  const pathSegments = segmentsOf(path);
-  return prefixSegments.every((segment, index) => pathSegments[index] === segment);
 };
 
 const createAuthFeature = (
