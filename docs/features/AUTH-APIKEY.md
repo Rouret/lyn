@@ -21,7 +21,7 @@ verified_sha:
 - AC-4 `apiKey: { apiKeyHeaders }` typechecks without a cast; `disableKeyHashing`, `enableSessionForAPIKeys`, `customAPIKeyGetter` are type errors; `apiKey: true` and `{ schema }` keep working.
 
 ## Driving
-1. `test/auth-api-key.test.ts` on the test Postgres (unverified: to prove)
+1. `test/auth-api-key.test.ts` on the test Postgres (verified)
 Evidence: a request with the key in the custom header acts as its owner, the default header is refused.
 
 ## Integration
