@@ -38,7 +38,9 @@ import {
   isPromiseLike,
   pathnameOf,
   resolveRequestTimeoutMs,
+  securityHeadersFor,
   type RouteGuards,
+  type SecurityHeaders,
 } from "#lyn/request";
 import { InternalServerError, isLynError } from "#lyn/error";
 import {
@@ -114,6 +116,7 @@ class Lyn<
   private readonly maxBodyBytes: number;
   private readonly requestTimeoutMs: number;
   private readonly resolveClientIp: ClientIpResolver;
+  private readonly securityHeaders: SecurityHeaders;
   public readonly env: LynEnv<TEnvConfig>;
 
   constructor(
@@ -128,6 +131,7 @@ class Lyn<
       ...featureSetups.map((setup) => setup.env ?? {})
     );
     this.env = env as LynEnv<TEnvConfig>;
+    const builtInEnv: LynEnv = this.env;
 
     this.config = {
       ...DEFAULT_LYN_CONFIG,
@@ -140,6 +144,7 @@ class Lyn<
     this.maxBodyBytes = resolveMaxBodyBytes(this.config.server?.maxBodyBytes);
     this.requestTimeoutMs = resolveRequestTimeoutMs(this.config.server?.requestTimeoutMs);
     this.resolveClientIp = createClientIpResolver(this.config.server?.clientIp);
+    this.securityHeaders = securityHeadersFor(builtInEnv.nodeEnv);
 
     internalLogger.info("All environment variables are valid");
 
@@ -316,13 +321,13 @@ class Lyn<
     requestId: string,
     requestLogger: RequestLogger
   ): Response | Promise<Response> {
-    if (!this.isHostAllowed(request)) return invalidHostResponse(requestId);
+    if (!this.isHostAllowed(request)) return invalidHostResponse(requestId, this.securityHeaders);
     if (!this.hasRequestGuards)
       return this.runRoute(request, client, pathname, requestId, requestLogger);
 
     return this.rejectRequest(request, client, requestLogger).then((rejection) =>
       rejection
-        ? handleError(rejection, requestId)
+        ? handleError(rejection, requestId, this.securityHeaders)
         : this.runRoute(request, client, pathname, requestId, requestLogger)
     );
   }
@@ -341,6 +346,7 @@ class Lyn<
         match: this.router.match(request.method, pathname),
         log: requestLogger,
         requestId,
+        securityHeaders: this.securityHeaders,
         appContext: this.appContext,
         guards: this.guards,
         client,

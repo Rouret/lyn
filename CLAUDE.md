@@ -232,8 +232,11 @@ handleRequestLifecycle
      X-Request-Id + nosniff; undefined → empty body, no Content-Type; string → text/plain; charset=utf-8; anything else → Response.json.
      Headers untouched → a plain init object (Content-Type, X-Request-Id, nosniff): no Headers object at all;
      touched → defaults added to the handler's Headers.
-     Every Response is created with `X-Request-Id` and `X-Content-Type-Options: nosniff` (unless the handler
-     set its own): handleResponse, handleError(error, requestId), the OPTIONS 204, invalidHostResponse.
+     Every Response is created with `X-Request-Id`, `X-Content-Type-Options: nosniff` and the security headers
+     (Referrer-Policy, X-Frame-Options, Content-Security-Policy, plus Strict-Transport-Security when
+     isStrictNodeEnv), each unless the handler set its own: handleResponse, handleError(error, requestId,
+     securityHeaders), the OPTIONS 204, invalidHostResponse. `securityHeadersFor(nodeEnv)` picks one of two
+     module constants once, in the Lyn constructor; it travels next to requestId.
      dispatch never reads response.headers: Bun builds that Headers object lazily (~45 ns).
   └─ catch: isLynError → handleError(error) ; mapError → LynError or Response (auth redirects) ; else log + InternalServerError (500, no details leaked)
 

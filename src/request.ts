@@ -22,6 +22,7 @@ import type { RouteMatch } from "#lyn/router";
 import type { ClientInfo } from "#lyn/features/feature";
 import type { Authenticate, Authorize } from "#lyn/features/auth";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
+import { isStrictNodeEnv } from "#lyn/node-env";
 import type { ZodSafeParseResult } from "zod";
 
 /*
@@ -42,6 +43,7 @@ type RequestDispatch = {
   match: RouteMatch;
   log: RequestLogger;
   requestId: string;
+  securityHeaders: SecurityHeaders;
   appContext: Record<string, unknown>;
   guards: RouteGuards | undefined;
   client: ClientInfo;
@@ -56,6 +58,7 @@ export const handleRouteMatch = ({
   match,
   log,
   requestId,
+  securityHeaders,
   appContext,
   guards,
   client,
@@ -68,6 +71,7 @@ export const handleRouteMatch = ({
       return handleRequestLifecycle(request, match.route, match.params, {
         log,
         requestId,
+        securityHeaders,
         appContext,
         guards,
         client,
@@ -80,17 +84,18 @@ export const handleRouteMatch = ({
         return new Response(null, {
           status: HTTP_STATUS.NO_CONTENT,
           headers: {
-            ...requestHeaders(requestId),
+            ...requestHeaders(requestId, securityHeaders),
             Allow: [...match.allowedMethods, "OPTIONS"].join(", "),
           },
         });
       }
       return handleError(
         new MethodNotAllowedError(request.method, pathname, match.allowedMethods),
-        requestId
+        requestId,
+        securityHeaders
       );
     case "not_found":
-      return handleError(new NotFoundError(request.method, pathname), requestId);
+      return handleError(new NotFoundError(request.method, pathname), requestId, securityHeaders);
   }
 };
 
@@ -101,6 +106,7 @@ const handleRequestLifecycle = (
   {
     log,
     requestId,
+    securityHeaders,
     appContext,
     guards,
     client,
@@ -111,10 +117,10 @@ const handleRequestLifecycle = (
 ): Response | Promise<Response> => {
   const set = new ResponseSet(getDefaultStatusFromMethod(route.method));
   const respond = (body: RouteHandlerBodyResponse) =>
-    handleResponse(body, ResponseSet.headersOf(set), set.status, requestId);
+    handleResponse(body, ResponseSet.headersOf(set), set.status, requestId, securityHeaders);
   const abort = createRequestAbort(request);
   const failWith = (error: unknown) =>
-    handleLifecycleError(error, { log, mapError, requestId });
+    handleLifecycleError(error, { log, mapError, requestId, securityHeaders });
 
   const guard = route.validation?.auth;
   const authorize =
@@ -167,20 +173,25 @@ class ResponseSet implements SetDefinition {
 
 const handleLifecycleError = (
   error: unknown,
-  { log, mapError, requestId }: Pick<RequestDispatch, "log" | "mapError" | "requestId">
+  {
+    log,
+    mapError,
+    requestId,
+    securityHeaders,
+  }: Pick<RequestDispatch, "log" | "mapError" | "requestId" | "securityHeaders">
 ): Response => {
-  if (isLynError(error)) return handleError(error, requestId);
+  if (isLynError(error)) return handleError(error, requestId, securityHeaders);
   const mappedError = mapError(error);
   if (mappedError instanceof Response) {
     log.info({ status: mappedError.status }, "Handler error mapped to a response");
-    return passResponse(mappedError, undefined, requestId);
+    return passResponse(mappedError, undefined, requestId, securityHeaders);
   }
   if (mappedError) {
     log.warn(errorForLog(error), `Handler error mapped to ${mappedError.code}`);
-    return handleError(mappedError, requestId);
+    return handleError(mappedError, requestId, securityHeaders);
   }
   log.error(errorForLog(error), "Unhandled error in route handler");
-  return handleError(new InternalServerError(), requestId);
+  return handleError(new InternalServerError(), requestId, securityHeaders);
 };
 
 const CONTENT_TYPE = {
@@ -190,37 +201,63 @@ const CONTENT_TYPE = {
 const CONTENT_TYPE_OPTIONS_HEADER = "X-Content-Type-Options";
 const NOSNIFF = "nosniff";
 
+export type SecurityHeaders = Readonly<Record<string, string>>;
+
+const BROWSER_SECURITY_HEADERS: SecurityHeaders = {
+  "Referrer-Policy": "no-referrer",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+};
+const STRICT_SECURITY_HEADERS: SecurityHeaders = {
+  ...BROWSER_SECURITY_HEADERS,
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+};
+
+export const securityHeadersFor = (nodeEnv: string): SecurityHeaders =>
+  isStrictNodeEnv(nodeEnv) ? STRICT_SECURITY_HEADERS : BROWSER_SECURITY_HEADERS;
+
 const defaultContentType = (body: RouteHandlerBodyResponse) => {
   if (body === undefined) return undefined;
   return typeof body === "string" ? CONTENT_TYPE.TEXT : CONTENT_TYPE.JSON;
 };
 
-const requestHeaders = (requestId: string): Record<string, string> => ({
+const requestHeaders = (
+  requestId: string,
+  securityHeaders: SecurityHeaders
+): Record<string, string> => ({
+  ...securityHeaders,
   [REQUEST_ID_HEADER]: requestId,
   [CONTENT_TYPE_OPTIONS_HEADER]: NOSNIFF,
 });
 
-const addRequestHeaders = (headers: Headers, requestId: string): Headers => {
+const addRequestHeaders = (
+  headers: Headers,
+  requestId: string,
+  securityHeaders: SecurityHeaders
+): Headers => {
   headers.set(REQUEST_ID_HEADER, requestId);
   if (!headers.has(CONTENT_TYPE_OPTIONS_HEADER))
     headers.set(CONTENT_TYPE_OPTIONS_HEADER, NOSNIFF);
+  for (const name in securityHeaders)
+    if (!headers.has(name)) headers.set(name, securityHeaders[name]!);
   return headers;
 };
 
 const responseHeaders = (
   handlerHeaders: Headers | undefined,
   contentType: string | undefined,
-  requestId: string
+  requestId: string,
+  securityHeaders: SecurityHeaders
 ): Headers | Record<string, string> => {
   if (!handlerHeaders) {
-    const headers = requestHeaders(requestId);
+    const headers = requestHeaders(requestId, securityHeaders);
     if (contentType) headers["Content-Type"] = contentType;
     return headers;
   }
 
   if (contentType && !handlerHeaders.has("Content-Type"))
     handlerHeaders.set("Content-Type", contentType);
-  return addRequestHeaders(handlerHeaders, requestId);
+  return addRequestHeaders(handlerHeaders, requestId, securityHeaders);
 };
 
 const SET_COOKIE_HEADER = "set-cookie";
@@ -229,7 +266,8 @@ const SET_COOKIE_HEADER = "set-cookie";
 const passResponse = (
   response: Response,
   handlerHeaders: Headers | undefined,
-  requestId: string
+  requestId: string,
+  securityHeaders: SecurityHeaders
 ): Response => {
   const headers = new Headers(response.headers);
   for (const [name, value] of handlerHeaders ?? []) {
@@ -239,7 +277,7 @@ const passResponse = (
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
-    headers: addRequestHeaders(headers, requestId),
+    headers: addRequestHeaders(headers, requestId, securityHeaders),
   });
 };
 
@@ -247,12 +285,19 @@ const handleResponse = (
   body: RouteHandlerBodyResponse,
   handlerHeaders: Headers | undefined,
   status: number,
-  requestId: string
+  requestId: string,
+  securityHeaders: SecurityHeaders
 ): Response => {
-  if (body instanceof Response) return passResponse(body, handlerHeaders, requestId);
+  if (body instanceof Response)
+    return passResponse(body, handlerHeaders, requestId, securityHeaders);
   const init = {
     status,
-    headers: responseHeaders(handlerHeaders, defaultContentType(body), requestId),
+    headers: responseHeaders(
+      handlerHeaders,
+      defaultContentType(body),
+      requestId,
+      securityHeaders
+    ),
   };
   if (body === undefined) return new Response(null, init);
   if (typeof body === "string") return new Response(body, init);
@@ -395,10 +440,16 @@ export const pathnameOf = (url: string): string => {
   return url.slice(start, end);
 };
 
-export const invalidHostResponse = (requestId: string): Response =>
-  handleError(new InvalidHostError(), requestId);
+export const invalidHostResponse = (
+  requestId: string,
+  securityHeaders: SecurityHeaders
+): Response => handleError(new InvalidHostError(), requestId, securityHeaders);
 
-export const handleError = (error: LynError, requestId: string): Response =>
+export const handleError = (
+  error: LynError,
+  requestId: string,
+  securityHeaders: SecurityHeaders
+): Response =>
   Response.json(
     {
       code: error.code,
@@ -407,6 +458,6 @@ export const handleError = (error: LynError, requestId: string): Response =>
     },
     {
       status: error.status,
-      headers: addRequestHeaders(new Headers(error.headers), requestId),
+      headers: addRequestHeaders(new Headers(error.headers), requestId, securityHeaders),
     }
   );
