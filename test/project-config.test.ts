@@ -70,7 +70,7 @@ describe("project paths", () => {
   it("refuses a lyn.config.ts without a default export", async () => {
     const project = await createProject({ "lyn.config.ts": `export const config = {};` });
 
-    expect(loadDatabasePaths(project)).rejects.toThrow(
+    await expect(loadDatabasePaths(project)).rejects.toThrow(
       "lyn.config.ts must export its config: export default defineConfig({ ... })"
     );
   });
@@ -105,7 +105,8 @@ const paths = (projectRoot: string, migrations: string) => ({
 });
 
 describe.skipIf(!TEST_DATABASE_URL)("applyMigrations", () => {
-  const client = new SQL(TEST_DATABASE_URL ?? "", { max: 1 });
+  // A pool-level timeout: applyMigrations must lift it while migrating, then give it back.
+  const client = new SQL(TEST_DATABASE_URL ?? "", { max: 1, connection: { statement_timeout: 5000 } });
 
   const cleanUp = async () => {
     await client`drop table if exists migrated_notes`;
@@ -117,7 +118,7 @@ describe.skipIf(!TEST_DATABASE_URL)("applyMigrations", () => {
     await client.close();
   });
 
-  it("applies the migrations once, on a pool of one, and resets the statement timeout", async () => {
+  it("applies the migrations once, on a pool of one, and gives the statement timeout back", async () => {
     await cleanUp();
     const project = await createProject();
     await cp(join(REPO_ROOT, "test/fixtures/migrations"), join(project, "drizzle"), { recursive: true });
@@ -129,6 +130,6 @@ describe.skipIf(!TEST_DATABASE_URL)("applyMigrations", () => {
     expect(count).toBe(1);
     await client`insert into migrated_notes (body) values ('hello')`;
     const [{ statement_timeout }] = await client`show statement_timeout`;
-    expect(statement_timeout).toBe("0");
+    expect(statement_timeout).toBe("5s");
   });
 });
