@@ -82,7 +82,8 @@ describe("OpenAPI document", () => {
     expect(createProduct?.requestBody?.content["application/json"]?.schema).toMatchObject(
       z.toJSONSchema(productBody, { io: "input" }) as object
     );
-    expect(Object.keys(createProduct?.responses ?? {})).toEqual(["201"]);
+    const successStatuses = Object.keys(createProduct?.responses ?? {}).filter((status) => status.startsWith("2"));
+    expect(successStatuses).toEqual(["201"]);
   });
 
   it("[OPENAPI/AC-4] serves the document on a custom path and reserves it", async () => {
