@@ -15,7 +15,7 @@ const readField = (
     return rawValues.map((rawValue) => coerceValue(element, rawValue));
   }
   if (rawValues.length > 1) return rawValues;
-  return coerceValue(field, rawValues[0]!);
+  return coerceValue(fieldType, rawValues[0]!);
 };
 
 export const parseQuery = (

@@ -17,7 +17,7 @@ type JsonSchema = Record<string, unknown>;
 type Parameter = {
   name: string;
   in: "path" | "query";
-  required?: true;
+  required: boolean;
   schema: JsonSchema;
 };
 type OperationResponse = { description: string; content?: { [JSON_MEDIA_TYPE]: { schema: JsonSchema } } };
@@ -88,11 +88,10 @@ const pathParameters = (route: AnyRoute): Parameter[] => {
 const queryParameters = (route: AnyRoute): Parameter[] => {
   const shape: Record<string, ZodType> = route.validation?.query?.shape ?? {};
   return Object.entries(shape).map(([name, field]) => {
-    const isOptional = unwrapField(field) !== field;
     return {
       name,
       in: "query",
-      ...(isOptional ? {} : { required: true }),
+      required: unwrapField(field) === field,
       schema: toJsonSchema(field),
     };
   });
