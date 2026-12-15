@@ -5,7 +5,7 @@ import { PRIVATE_POST_COLUMNS } from "../db/public-columns";
 import { posts, votes } from "../db/schema";
 import { httpError, isForeignKeyViolation, isUniqueViolation } from "../errors";
 
-// TODO(lyn): params and query schemas reject Zod 4 string formats
+// TODO(lyn) LYN-19: params and query schemas reject Zod 4 string formats
 // (z.uuid(), z.email()), so the deprecated z.string().uuid() forms are used.
 const postParams = z.object({ id: z.string().uuid() });
 

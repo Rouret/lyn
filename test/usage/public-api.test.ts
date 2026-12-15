@@ -131,3 +131,34 @@ describe("[USAGE/AC-1] public API profile", () => {
     expect(await (await app.handle(request("/cities?tags=coast"))).json()).toEqual({ tags: ["coast"] });
   });
 });
+
+describe("[USAGE/AC-3] public API known gaps", () => {
+  it.failing("[USAGE/AC-3] LYN-25: falls back to the default of a missing env variable", () => {
+    delete Bun.env.LYN_USAGE_PORT;
+
+    const app = new Lyn({
+      ...TEST_LYN_CONFIG,
+      env: { port: { name: "LYN_USAGE_PORT", type: "number", default: 3000 } },
+    });
+
+    expect(app.env).toMatchObject({ port: 3000 });
+  });
+
+  it.failing("[USAGE/AC-3] LYN-26: builds the cors option from the typed app.env", async () => {
+    Bun.env.LYN_USAGE_ORIGINS = FRONTEND;
+    try {
+      const app = new Lyn({
+        ...TEST_LYN_CONFIG,
+        env: { allowedOrigins: { name: "LYN_USAGE_ORIGINS", type: "string" } },
+        // @ts-expect-error LYN-26: cors cannot be a function of app.env
+        cors: (env: { allowedOrigins: string }) => ({ origin: env.allowedOrigins.split(",") }),
+      }).get("/health", () => "ok");
+
+      const response = await app.handle(request("/health", { headers: { origin: FRONTEND } }));
+
+      expect(response.headers.get("access-control-allow-origin")).toBe(FRONTEND);
+    } finally {
+      delete Bun.env.LYN_USAGE_ORIGINS;
+    }
+  });
+});
