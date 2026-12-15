@@ -19,8 +19,7 @@ import { readJsonBody } from "#lyn/body";
 import { parseParams } from "#lyn/params";
 import { parseQuery } from "#lyn/query";
 import type { RouteMatch } from "#lyn/router";
-import type { ClientInfo } from "#lyn/features/feature";
-import type { Authenticate, Authorize } from "#lyn/features/auth";
+import type { Authenticate, Authorize, ClientInfo } from "#lyn/features/feature";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
 import { isStrictNodeEnv } from "#lyn/node-env";
 import type { ZodSafeParseResult } from "zod";
@@ -122,9 +121,10 @@ const handleRequestLifecycle = (
     handleLifecycleError(error, { log, mapError, requestId, securityHeaders });
 
   const guard = route.validation?.auth;
+  const authorizeGuard = guards?.authorize;
   const authorize =
-    typeof guard === "object" && guards?.authorize
-      ? (context: Record<string, unknown>) => guards.authorize!(request, guard, context)
+    guard !== undefined && authorizeGuard
+      ? (context: Record<string, unknown>) => authorizeGuard(request, guard, context)
       : undefined;
   const runRequest = (context: Record<string, unknown>) =>
     handleRequest(
@@ -362,8 +362,8 @@ type HandlerInput = {
   abort: RequestAbort;
   appContext: Record<string, unknown>;
   client: ClientInfo;
-  /** Role and permission checks, on the validated context. */
-  authorize: ((context: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
+  /** Guard checks on the validated context; `undefined` from it means granted with nothing to add. */
+  authorize: ((context: Record<string, unknown>) => Promise<Record<string, unknown>> | undefined) | undefined;
 };
 
 type ValidatedInput = { body?: unknown; params?: unknown; query?: unknown };
@@ -419,10 +419,9 @@ const runHandler = (
       ...validatedInput,
     });
 
-  if (!authorize) return callHandler(appContext);
-  return authorize({ ...appContext, ...validatedInput }).then((granted) =>
-    callHandler({ ...appContext, ...granted })
-  );
+  const pendingGrant = authorize?.({ ...appContext, ...validatedInput });
+  if (!pendingGrant) return callHandler(appContext);
+  return pendingGrant.then((granted) => callHandler({ ...appContext, ...granted }));
 };
 
 export const pathnameOf = (url: string): string => {
