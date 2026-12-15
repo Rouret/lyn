@@ -198,19 +198,20 @@ const CONTENT_TYPE = {
   TEXT: "text/plain; charset=utf-8",
   JSON: "application/json",
 } as const;
-const CONTENT_TYPE_OPTIONS_HEADER = "X-Content-Type-Options";
-const NOSNIFF = "nosniff";
+const SECONDS_PER_DAY = 24 * 60 * 60;
+const HSTS_MAX_AGE_SECONDS = 365 * SECONDS_PER_DAY;
 
 export type SecurityHeaders = Readonly<Record<string, string>>;
 
 const BROWSER_SECURITY_HEADERS: SecurityHeaders = {
+  "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
 };
 const STRICT_SECURITY_HEADERS: SecurityHeaders = {
   ...BROWSER_SECURITY_HEADERS,
-  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Strict-Transport-Security": `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains`,
 };
 
 export const securityHeadersFor = (nodeEnv: string): SecurityHeaders =>
@@ -227,7 +228,6 @@ const requestHeaders = (
 ): Record<string, string> => ({
   ...securityHeaders,
   [REQUEST_ID_HEADER]: requestId,
-  [CONTENT_TYPE_OPTIONS_HEADER]: NOSNIFF,
 });
 
 const addRequestHeaders = (
@@ -236,8 +236,6 @@ const addRequestHeaders = (
   securityHeaders: SecurityHeaders
 ): Headers => {
   headers.set(REQUEST_ID_HEADER, requestId);
-  if (!headers.has(CONTENT_TYPE_OPTIONS_HEADER))
-    headers.set(CONTENT_TYPE_OPTIONS_HEADER, NOSNIFF);
   for (const name in securityHeaders)
     if (!headers.has(name)) headers.set(name, securityHeaders[name]!);
   return headers;
