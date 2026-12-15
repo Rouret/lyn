@@ -1,3 +1,4 @@
+import { LynConfigError } from "#lyn/config-error";
 import {
   InvalidJsonError,
   NoBodyError,
@@ -15,7 +16,7 @@ const isJsonMediaType = (contentType: string): boolean => {
 export const resolveMaxBodyBytes = (value: number | undefined): number => {
   if (value === undefined) return DEFAULT_MAX_BODY_BYTES;
   if (!Number.isInteger(value) || value <= 0)
-    throw new Error("server.maxBodyBytes must be a positive integer");
+    throw new LynConfigError("server.maxBodyBytes must be a positive integer");
   return value;
 };
 

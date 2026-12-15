@@ -54,7 +54,7 @@ Always use Bun. Never use node, npm, npx, pnpm, yarn, vite, jest or ts-node.
 | Dead-code check            | `bun run deadcode` (knip)                |
 | Build to `dist/`           | `bun run build`                          |
 | Check the packed package   | `bun run check:package` (pack → publint, attw, consumer project) |
-| Check the build in the example | `bun run check:example` (pack:example → example typecheck + tests on its Postgres) |
+| Check the build in the example | `bun run check:example` (pack:example → example typecheck + tests on its Postgres, then restores the example and stops that Postgres) |
 | Release (maintainer only)  | `bun run release <patch\|minor\|major\|x.y.z> [--dry-run]` |
 | Docs site (hot)            | `bun run docs:dev`                       |
 | Docs build (dead links)    | `bun run docs:build`                     |
@@ -77,7 +77,7 @@ Requires Bun `>= 1.3.6` (`engines` in `package.json`).
 
 ```
 src/
-  index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, LynEnvError, LynDatabaseError, LynAuthError
+  index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, LynEnvError, LynConfigError, LynDatabaseError, LynAuthError
   auth.ts      public `@rouret/lyn/auth` entry, the ONLY module importing better-auth at run time: defineAuth (compiles
                Lyn's config into BetterAuthOptions with the pinned defaults, schema check, email queue, audit plugin),
                sign-in methods and plugins with Lyn defaults (social, magicLink, emailOtp, bearer, twoFactor, organization,
@@ -92,6 +92,7 @@ src/
                  `lyn auth promote <email> [role]`: sets user.role through DATABASE_URL (the first admin)
   project-config.ts  loadDatabasePaths / loadAuthPaths: optional lyn.config.ts (cwd), defaults src/db/schema.ts, drizzle/,
                src/auth.ts, src/db/auth-schema.ts (CLI + migrateOnStart)
+  config-error.ts  LynConfigError: invalid options or routes, thrown while building an app or a route
   client-ip.ts createClientIpResolver: server.clientIp ("socket" | x-forwarded-for + hops | single-value header)
   node-env.ts  isStrictNodeEnv: any NODE_ENV other than development / test / lyn-test is strict
   migrations.ts  assertMigrationsExist, applyMigrations (drizzle migrator on a reserved connection holding pg_advisory_lock)
@@ -128,6 +129,8 @@ testing/       local.ts (dev sandbox) and utilsTest.ts (createTestClient, built 
 scripts/build.ts  `bun run build`: Bun.build + tsc (tsconfig.build.json) → dist/
 scripts/check-package.ts  `bun run check:package`: consumer smoke test of the packed tarball (CI job `package`)
 scripts/pack-example.ts  `bun run pack:example`: packs Lyn into examples/feedback-board/lyn.tgz (gitignored) and reinstalls it there
+scripts/check-example.ts  `bun run check:example`: pack:example, example typecheck + tests, then always restores the example's
+               tracked files and stops its postgres-test
 scripts/release.ts  `bun run release`: checks → version commit + tag → push → npm publish → GitHub release with the tarball
 scripts/release-notes.ts  release notes grouped from the Conventional Commits since the previous `v*` tag
 docs/          user documentation (VitePress site, one folder per sidebar category)
@@ -475,8 +478,8 @@ change ships with `@ts-expect-error` / `satisfies` cases in
   (`--dry-run` stops after `bun publish --dry-run` and undoes the version
   commit and tag). It requires a clean,
   synced `main`, `bun pm whoami` and `gh auth status`; runs `test:db`,
-  `tsc`, `deadcode`, `check:package` and `check:example` (the example's
-  lockfile is restored even when they fail); then `bun pm version` (commit
+  `tsc`, `deadcode`, `check:package` and `check:example` (which restores
+  the example's lockfile itself, even when it fails); then `bun pm version` (commit
   `chore: release x.y.z` + tag `vx.y.z`), refuses a version already on
   npm, packs once, writes the notes (`scripts/release-notes.ts`), pushes
   commit and tag atomically, publishes that tarball and attaches the same
@@ -549,6 +552,9 @@ Treat these as current behaviour. Fix them only when asked, and update
 - Chainable API: every route method returns `this`.
 - New errors: subclass `LynError` in `src/error.ts` with an UPPER_SNAKE `code`
   and an HTTP status; never put internal details in 5xx responses.
+- An invalid option or route declaration throws `LynConfigError`
+  (`src/config-error.ts`), never a plain `Error`; runtime-state errors
+  (listen twice, `url` before `listen()`) stay plain `Error`s.
 - New HTTP method: add it to `LYN_SUPPORTED_METHODS` in `src/types.ts`, a
   default status in `src/utils.ts`, a builder method in `src/index.ts`, and
   extend `test/handle.test.ts` + `test/utils.test.ts`.

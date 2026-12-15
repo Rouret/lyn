@@ -16,6 +16,7 @@ import {
 } from "#lyn/request-log";
 import type { AnyRoute, RouteHandlerBodyResponse, SetDefinition } from "#lyn/types";
 import { readJsonBody } from "#lyn/body";
+import { LynConfigError } from "#lyn/config-error";
 import { parseParams } from "#lyn/params";
 import { parseQuery } from "#lyn/query";
 import type { RouteMatch } from "#lyn/router";
@@ -306,7 +307,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 export const resolveRequestTimeoutMs = (value: number | undefined): number => {
   if (value === undefined) return DEFAULT_REQUEST_TIMEOUT_MS;
   if (!Number.isInteger(value) || value <= 0)
-    throw new Error("server.requestTimeoutMs must be a positive integer");
+    throw new LynConfigError("server.requestTimeoutMs must be a positive integer");
   return value;
 };
 
@@ -446,8 +447,11 @@ export const handleError = (
   error: LynError,
   requestId: string,
   securityHeaders: SecurityHeaders
-): Response =>
-  Response.json(
+): Response => {
+  const headers = new Headers(error.headers);
+  // Response.json would label it "application/json;charset=utf-8", unlike successes.
+  if (!headers.has("Content-Type")) headers.set("Content-Type", CONTENT_TYPE.JSON);
+  return Response.json(
     {
       code: error.code,
       message: error.message,
@@ -455,6 +459,7 @@ export const handleError = (
     },
     {
       status: error.status,
-      headers: addRequestHeaders(new Headers(error.headers), requestId, securityHeaders),
+      headers: addRequestHeaders(headers, requestId, securityHeaders),
     }
   );
+};

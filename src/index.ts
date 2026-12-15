@@ -29,6 +29,7 @@ import type { ClientInfo, Feature } from "#lyn/features/feature";
 import { openapiFeature } from "#lyn/features/openapi";
 import { rateLimitFeature } from "#lyn/features/rate-limit";
 import { resolveMaxBodyBytes } from "#lyn/body";
+import { LynConfigError } from "#lyn/config-error";
 import { createClientIpResolver, type ClientIpResolver } from "#lyn/client-ip";
 import { isRequestHostAllowed, resolveAllowedHosts } from "#lyn/host";
 import { internalLogger, logger } from "#lyn/logger";
@@ -131,7 +132,6 @@ class Lyn<
   constructor(
     config: LynConfig<TEnvConfig, TSchema, TAuth> & AuthNeedsDatabase<TAuth> = {} as never
   ) {
-    // TODO: create a lyn.config.ts file to store the config
     const featureSetups = Object.entries(BUILT_IN_FEATURES)
       .map(([name, defineFeature]) => {
         const setup = defineFeature(config);
@@ -279,7 +279,7 @@ class Lyn<
   private addRoute(route: AnyRoute) {
     const reservedBy = this.reservedPrefixes.find(({ prefix }) => isUnderPrefix(route.path, prefix));
     if (reservedBy)
-      throw new Error(
+      throw new LynConfigError(
         `Route path ${route.path} is reserved: ${reservedBy.prefix} belongs to ${reservedBy.owner}`
       );
     if (route.validation?.auth !== undefined && !this.guards)
@@ -440,7 +440,7 @@ class Lyn<
 
     const hostname = this.config.server?.hostname ?? LOOPBACK_HOST;
     if (hostname.trim() === "")
-      throw new Error("server.hostname must be a non-empty host");
+      throw new LynConfigError("server.hostname must be a non-empty host");
 
     this.status = "starting";
     try {
@@ -510,4 +510,4 @@ class Lyn<
   }
 }
 
-export { logger, Lyn, LynAuthError, LynDatabaseError, LynEnvError, z };
+export { logger, Lyn, LynAuthError, LynConfigError, LynDatabaseError, LynEnvError, z };

@@ -1,3 +1,4 @@
+import { LynConfigError } from "#lyn/config-error";
 import type { LynSupportedMethods, Route, RoutePath } from "#lyn/types";
 
 type RouteParams = Record<string, string>;
@@ -38,14 +39,14 @@ const decodeSegment = (segment: string): string => {
 };
 
 const assertValidPath = (path: RoutePath) => {
-  if (path === "") throw new Error("Route path cannot be empty");
+  if (path === "") throw new LynConfigError("Route path cannot be empty");
   if (!path.startsWith("/"))
-    throw new Error(`Route path must start with "/": ${path}`);
+    throw new LynConfigError(`Route path must start with "/": ${path}`);
 
   const segments = splitPath(path);
   const wildcardIndex = segments.indexOf("*");
   if (wildcardIndex !== -1 && wildcardIndex !== segments.length - 1)
-    throw new Error(`Wildcard must be the last segment: ${path}`);
+    throw new LynConfigError(`Wildcard must be the last segment: ${path}`);
 };
 
 const assertParamsSchemaMatchesPath = (
@@ -59,7 +60,7 @@ const assertParamsSchemaMatchesPath = (
   const quotedKeys = unknownKeys.map((key) => `"${key}"`).join(", ");
   const notParams =
     unknownKeys.length === 1 ? "which is not a param" : "which are not params";
-  throw new Error(
+  throw new LynConfigError(
     `Params schema of ${route.method} ${route.path} declares ${quotedKeys}, ${notParams} of the path`
   );
 };
@@ -118,7 +119,7 @@ export const createRouter = () => {
     assertParamsSchemaMatchesPath(route, paramNames);
 
     if (node.routesByMethod.has(route.method))
-      throw new Error(
+      throw new LynConfigError(
         `Route ${route.method} ${route.path} is already registered`
       );
 

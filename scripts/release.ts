@@ -3,7 +3,6 @@ import { buildReleaseNotes, findPreviousTag } from "./release-notes";
 
 const RELEASE_BRANCH = "main";
 const REMOTE = "origin";
-const EXAMPLE_DIR = "examples/feedback-board";
 const INCREMENTS = ["patch", "minor", "major"];
 const SEMVER = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 const LATEST_DIST_TAG = "latest";
@@ -58,16 +57,11 @@ const previousTag = await findPreviousTag();
 console.log(`Previous release: ${previousTag ?? "none tagged, notes cover the whole history"}`);
 
 step("Checks");
-try {
-  await $`bun run test:db`;
-  await $`bunx tsc --noEmit`;
-  await $`bun run deadcode`;
-  await $`bun run check:package`;
-  await $`bun run check:example`;
-} finally {
-  // check:example reinstalls a fresh tarball, which rewrites the example's lockfile.
-  await $`git checkout -- ${EXAMPLE_DIR}`;
-}
+await $`bun run test:db`;
+await $`bunx tsc --noEmit`;
+await $`bun run deadcode`;
+await $`bun run check:package`;
+await $`bun run check:example`;
 
 step(`Version ${increment}`);
 await $`bun pm version ${increment} --message ${"chore: release %s"}`;
