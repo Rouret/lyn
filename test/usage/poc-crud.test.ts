@@ -139,10 +139,7 @@ describe("[USAGE/AC-3] POC CRUD known gaps", () => {
     expect(await (await createTestClient(app).get("/todos/42")).json()).toEqual({ id: "42" });
   });
 
-  it.failing("[USAGE/AC-3] no-public-lyn-error: exports LynError from @rouret/lyn", () => {
-    // @ts-expect-error no-public-lyn-error: LynError is not exported yet
-    const { LynError } = lyn;
-
-    expect(LynError).toBeFunction();
+  it("[USAGE/AC-3] no-public-lyn-error: exports LynError from @rouret/lyn", () => {
+    expect(lyn.LynError).toBeFunction();
   });
 });
