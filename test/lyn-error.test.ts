@@ -1,73 +1,122 @@
 import * as lyn from "@rouret/lyn";
-import { Lyn } from "@rouret/lyn";
-import { expect, it } from "bun:test";
+import { Lyn, LynConfigError } from "@rouret/lyn";
+import { describe, expect, it } from "bun:test";
 import { TEST_LYN_CONFIG } from "test/constantsTest";
 import { createTestClient } from "testing/utilsTest";
 
-const LynError = lyn.LynError;
+const ErrorBuilder = lyn.ErrorBuilder;
 
 const appThrowing = (build: () => Error) =>
   new Lyn(TEST_LYN_CONFIG).get("/thing", () => {
     throw build();
   });
 
-it("[ERRORS/AC-1] a thrown LynError answers its status, code and message as JSON", async () => {
-  const response = await createTestClient(
-    appThrowing(() => new LynError("POST_NOT_FOUND", 404, "Post not found"))
-  ).get("/thing");
+const answer = async (build: () => Error) => {
+  const response = await createTestClient(appThrowing(build)).get("/thing");
+  return { response, body: await response.json() };
+};
+
+it("[ERRORS/AC-1] a predefined error answers its status, code and message as JSON", async () => {
+  const PostNotFound = ErrorBuilder.notFound("POST_NOT_FOUND", "Post not found");
+
+  const { response, body } = await answer(() => PostNotFound.build());
 
   expect(response.status).toBe(404);
   expect(response.headers.get("content-type")).toBe("application/json");
   expect(response.headers.get("x-request-id")).toBeTruthy();
-  expect(await response.json()).toEqual({ code: "POST_NOT_FOUND", message: "Post not found" });
+  expect(body).toEqual({ code: "POST_NOT_FOUND", message: "Post not found" });
 });
 
-it("[ERRORS/AC-2] the cause of a LynError is sent in the body", async () => {
-  const response = await createTestClient(
-    appThrowing(() => new LynError("SLUG_TAKEN", 409, "Slug taken", { field: "slug" }))
-  ).get("/thing");
+it("[ERRORS/AC-2] a builder chained in any order from status or code answers", async () => {
+  const fromStatus = ErrorBuilder.status(418).code("TEAPOT").message("I am a teapot");
+  const fromCode = ErrorBuilder.code("GONE").message("Gone for good").status(410);
 
-  expect(response.status).toBe(409);
-  expect(await response.json()).toEqual({ code: "SLUG_TAKEN", message: "Slug taken", cause: { field: "slug" } });
+  const first = await answer(() => fromStatus.build());
+  const second = await answer(() => fromCode.build());
+
+  expect(first.response.status).toBe(418);
+  expect(first.body).toEqual({ code: "TEAPOT", message: "I am a teapot" });
+  expect(second.response.status).toBe(410);
+  expect(second.body).toEqual({ code: "GONE", message: "Gone for good" });
 });
 
-it("[ERRORS/AC-3] headers set on a LynError are on the response", async () => {
-  const response = await createTestClient(
-    appThrowing(() => {
-      const error = new LynError("BUSY", 503, "Try again later");
-      error.headers.set("Retry-After", "5");
-      return error;
-    })
-  ).get("/thing");
+it("[ERRORS/AC-3] cause and headers set on the builder are on the response", async () => {
+  const Busy = ErrorBuilder.status(503).code("BUSY").message("Try again later");
+
+  const { response, body } = await answer(() =>
+    Busy.cause({ retryIn: 5 }).header("Retry-After", "5").header("X-Busy", "yes").build()
+  );
 
   expect(response.status).toBe(503);
   expect(response.headers.get("retry-after")).toBe("5");
+  expect(response.headers.get("x-busy")).toBe("yes");
+  expect(body).toEqual({ code: "BUSY", message: "Try again later", cause: { retryIn: 5 } });
 });
 
-it("[ERRORS/AC-4] a LynError with a status outside 400-599 answers a generic 500", async () => {
-  expect(LynError).toBeFunction();
-  const response = await createTestClient(
-    appThrowing(() => new LynError("ODD", 302, "secret detail"))
-  ).get("/thing");
+it("[ERRORS/AC-4] each step returns a new builder and leaves the previous one unchanged", async () => {
+  const NotFound = ErrorBuilder.status(404);
+  const PostNotFound = NotFound.code("POST_NOT_FOUND").message("Post not found");
+  const BoardNotFound = NotFound.code("BOARD_NOT_FOUND").message("Board not found");
+  const detailed = PostNotFound.message("Post 42 not found").cause({ id: "42" }).header("X-Id", "42");
 
-  expect(response.status).toBe(500);
-  expect(await response.json()).toEqual({ code: "INTERNAL_SERVER_ERROR", message: "Internal Server Error" });
+  const derived = await answer(() => detailed.build());
+  const original = await answer(() => PostNotFound.build());
+  const sibling = await answer(() => BoardNotFound.build());
+
+  expect(derived.body).toEqual({ code: "POST_NOT_FOUND", message: "Post 42 not found", cause: { id: "42" } });
+  expect(original.body).toEqual({ code: "POST_NOT_FOUND", message: "Post not found" });
+  expect(original.response.headers.get("x-id")).toBeNull();
+  expect(sibling.response.status).toBe(404);
+  expect(sibling.body).toEqual({ code: "BOARD_NOT_FOUND", message: "Board not found" });
+  expect(PostNotFound.build()).not.toBe(PostNotFound.build());
 });
 
-it("[ERRORS/AC-5] LynError is a typed public class", () => {
-  const error: lyn.LynError = new LynError("POST_NOT_FOUND", 404, "Post not found");
-  const code: string = error.code;
-  const status: number = error.status;
+describe("[ERRORS/AC-5] a status outside 400-599 is refused at declaration", () => {
+  for (const status of [200, 302, 399, 600, 404.5]) {
+    it(`[ERRORS/AC-5] refuses ${status}`, () => {
+      expect(() => ErrorBuilder.status(status)).toThrow(LynConfigError);
+      expect(() => ErrorBuilder.code("X").message("x").status(status)).toThrow(LynConfigError);
+    });
+  }
 
+  it("[ERRORS/AC-5] accepts 400 and 599", () => {
+    expect(() => ErrorBuilder.status(400)).not.toThrow();
+    expect(() => ErrorBuilder.status(599)).not.toThrow();
+  });
+});
+
+it("[ERRORS/AC-6] status shortcuts set the matching status", () => {
+  const shortcuts = {
+    badRequest: 400,
+    unauthorized: 401,
+    forbidden: 403,
+    notFound: 404,
+    conflict: 409,
+    tooManyRequests: 429,
+  } as const;
+
+  for (const [name, status] of Object.entries(shortcuts)) {
+    const error = ErrorBuilder[name as keyof typeof shortcuts]("SOME_CODE", "Some message").build();
+    expect({ name, status: error.status, code: error.code, message: error.message }).toEqual({
+      name,
+      status,
+      code: "SOME_CODE",
+      message: "Some message",
+    });
+  }
+});
+
+it("[ERRORS/AC-7] build returns a LynError", () => {
+  const error = ErrorBuilder.conflict("ALREADY_VOTED", "You already voted").build();
+
+  expect(error).toBeInstanceOf(lyn.LynError);
   expect(error).toBeInstanceOf(Error);
-  expect(error).toBeInstanceOf(LynError);
-  expect({ code, status }).toEqual({ code: "POST_NOT_FOUND", status: 404 });
 });
 
 const EXAMPLE_SOURCES = `${import.meta.dir}/../examples/feedback-board/src`;
 const DOCS_PAGE = `${import.meta.dir}/../docs/essentials/errors.md`;
 
-it("[ERRORS/AC-6] the example and the docs use the exported LynError", async () => {
+it("[ERRORS/AC-8] the example and the docs declare errors with ErrorBuilder", async () => {
   const errors = await Bun.file(`${EXAMPLE_SOURCES}/errors.ts`).text();
   const posts = await Bun.file(`${EXAMPLE_SOURCES}/routes/posts.ts`).text();
   const boards = await Bun.file(`${EXAMPLE_SOURCES}/routes/boards.ts`).text();
@@ -76,9 +125,12 @@ it("[ERRORS/AC-6] the example and the docs use the exported LynError", async () 
   for (const source of [errors, posts, boards]) {
     expect(source).not.toContain("httpError");
     expect(source).not.toContain("TODO(lyn)");
+    expect(source).not.toContain("new LynError(");
   }
-  expect(posts).toContain("new LynError(");
-  expect(boards).toContain("new LynError(");
-  expect(docs).toContain('import { LynError } from "@rouret/lyn"');
+  expect(errors).toContain("ErrorBuilder.");
+  expect(posts).toContain(".build()");
+  expect(boards).toContain(".build()");
+  expect(docs).toContain('import { ErrorBuilder } from "@rouret/lyn"');
   expect(docs).not.toContain("isLynError");
+  expect(docs).not.toContain("new LynError(");
 });

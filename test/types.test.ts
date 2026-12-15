@@ -1,4 +1,4 @@
-import { Lyn, LynError } from "#lyn/index";
+import { ErrorBuilder, Lyn, LynError } from "#lyn/index";
 import { expect, it } from "bun:test";
 import { TEST_LYN_CONFIG } from "test/constantsTest";
 import z from "zod";
@@ -342,22 +342,27 @@ it("[RESPONSE-SCHEMA/AC-1] types the handler's return value from the response sc
     .get("/free", () => ({ anything: true }));
 });
 
-it("[ERRORS/AC-5] LynError is a typed class with readonly fields", () => {
-  const error: LynError = new LynError("POST_NOT_FOUND", 404, "Post not found", { id: "1" });
+it("[ERRORS/AC-7] build only exists once code, status and message are set", () => {
+  const complete = ErrorBuilder.notFound("POST_NOT_FOUND", "Post not found");
+  const error: LynError = complete.build();
   const code: string = error.code;
   const status: number = error.status;
   const headers: Headers = error.headers;
-  headers.set("Retry-After", "5");
+  ErrorBuilder.status(418).code("TEAPOT").message("teapot").cause({ id: 1 }).header("X-A", "1").build();
+  ErrorBuilder.code("TEAPOT").message("teapot").status(418).build();
 
+  // @ts-expect-error code and message are missing
+  ErrorBuilder.status(404).build();
+  // @ts-expect-error message is missing
+  ErrorBuilder.status(404).code("NOT_FOUND").build();
+  // @ts-expect-error status is missing
+  ErrorBuilder.code("NOT_FOUND").message("Not found").build();
+  // @ts-expect-error a shortcut needs a code and a message
+  ErrorBuilder.notFound("NOT_FOUND");
   // @ts-expect-error code is readonly
   error.code = "OTHER";
   // @ts-expect-error status is readonly
   error.status = 200;
-  // @ts-expect-error headers is readonly
-  error.headers = new Headers();
-  // @ts-expect-error the message is required
-  new LynError("POST_NOT_FOUND", 404);
 
-  expect(error).toBeInstanceOf(Error);
-  expect({ code: typeof code, status: typeof status }).toEqual({ code: "string", status: "number" });
+  expect({ code, status, headers: headers instanceof Headers }).toEqual({ code: "POST_NOT_FOUND", status: 404, headers: true });
 });
