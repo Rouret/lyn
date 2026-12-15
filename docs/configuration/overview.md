@@ -22,6 +22,7 @@ const app = new Lyn({
 | `env` | Declares the environment variables your app needs, checked and typed at startup | [Environment variables](environment-variables.md) |
 | `database` | Connects Postgres, with a typed `db` in every handler | [Database](../integrations/database.md) |
 | `auth` | Sign-up, sign-in and sessions, from `defineAuth()` | [Authentication](../integrations/auth.md) |
+| `openapi` | Serves an OpenAPI 3.1 document of your routes | [OpenAPI](../integrations/openapi.md) |
 
 ## Security
 

@@ -244,3 +244,11 @@ it("types role and permission guards from the enabled plugins", () => {
   expect(buildApp).not.toThrow();
   expect(withoutPlugins).not.toThrow();
 });
+
+it("[OPENAPI/AC-7] requires a title and a version in openapi.info", () => {
+  new Lyn({ ...TEST_LYN_CONFIG, openapi: { info: { title: "Shop", version: "1.0.0" } } });
+  new Lyn({ ...TEST_LYN_CONFIG, openapi: { path: "/spec.json", info: { title: "Shop", version: "1.0.0" } } });
+  // @ts-expect-error version is required
+  new Lyn({ ...TEST_LYN_CONFIG, openapi: { info: { title: "Shop" } } });
+  expect(true).toBe(true);
+});

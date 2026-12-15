@@ -3,6 +3,7 @@ import type { EnvConfig, LynEnv } from "#lyn/env";
 import type { CorsConfig } from "#lyn/features/cors";
 import type { DatabaseConfig, DatabaseSchema } from "#lyn/features/database";
 import type { AuthGuard, LynAuthDefinition } from "#lyn/features/auth";
+import type { OpenApiConfig } from "#lyn/features/openapi";
 import type { RateLimitConfig } from "#lyn/features/rate-limit";
 
 import z, { ZodType } from "zod";
@@ -66,6 +67,13 @@ export type LynConfig<
    * new Lyn({ rateLimit: { max: 100, windowMs: 60_000 } })
    */
   rateLimit?: RateLimitConfig;
+  /**
+   * Serves an OpenAPI 3.1 document describing every route, built from
+   * their paths and zod schemas. Disabled when omitted.
+   * @example
+   * new Lyn({ openapi: { info: { title: "Shop", version: "1.0.0" } } }) // GET /openapi.json
+   */
+  openapi?: OpenApiConfig;
   start?: {
     /**
      * Remove the beautiful ascii art logo when the server starts
@@ -227,3 +235,5 @@ export type Route<
   validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined>;
   method: LynSupportedMethods;
 };
+
+export type AnyRoute = Route<any, any, any, any>;

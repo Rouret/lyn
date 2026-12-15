@@ -1,7 +1,7 @@
 import type { EnvConfig, LynEnv } from "#lyn/env";
 import type { LynError } from "#lyn/error";
 import type { Authenticate, Authorize } from "#lyn/features/auth";
-import type { LynConfig, LynSupportedMethods, RouteHandler } from "#lyn/types";
+import type { AnyRoute, LynConfig, LynSupportedMethods, RouteHandler } from "#lyn/types";
 
 export type ClientInfo = {
   /** Client IP from `server.clientIp`, `undefined` when `handle()` runs without `{ ip }`. */
@@ -29,6 +29,8 @@ export type Feature = {
   onStart?: () => Promise<void>;
   onStop?: () => Promise<void>;
   onResponse?: (request: Request, response: Response) => Response;
+  /** Called for each user route, after the constructor; feature routes are not passed. */
+  onRoute?: (route: AnyRoute) => void;
   mapError?: (error: unknown) => LynError | Response | undefined;
 };
 

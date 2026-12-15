@@ -55,6 +55,7 @@ export default defineConfig({
           { text: "Database", link: "/integrations/database" },
           { text: "Migrations", link: "/integrations/migrations" },
           { text: "Authentication", link: "/integrations/auth" },
+          { text: "OpenAPI", link: "/integrations/openapi" },
         ],
       },
       {

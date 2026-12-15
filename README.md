@@ -140,7 +140,7 @@ users, validation, transactions, CORS and tests.
 - [ ] Cloudflare Workers
 - [ ] Testing
 - [ ] Cron
-- [ ] OpenAPI
+- [x] OpenAPI
 - [ ] OpenTelemetry
 - [ ] Cache
 - [x] Authentication: email and password, social, magic links, codes, two-factor, passkeys
