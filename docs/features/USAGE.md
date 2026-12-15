@@ -3,7 +3,7 @@ id: USAGE
 from: []
 paths: [test/usage, test/types.test.ts, CLAUDE.md, CONTRIBUTING.md]
 verify: NODE_ENV=lyn-test bun test test/usage test/types.test.ts
-verified_sha: 39ec587
+verified_sha: 47792adf8320bc1b9372d014e4b1201f44894834
 ---
 # Usage scenarios and HTTP conformance
 
