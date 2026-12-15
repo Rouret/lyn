@@ -108,3 +108,14 @@ describe("[CORS] cors from the typed env", () => {
     });
   });
 });
+
+const EXAMPLE_APP = `${import.meta.dir}/../examples/feedback-board/src/app.ts`;
+
+it("[CORS/AC-5] the example builds cors from its typed env", async () => {
+  const app = await Bun.file(EXAMPLE_APP).text();
+
+  expect(app).toMatch(/cors: \(env\) =>/);
+  expect(app).toContain("env.allowedOrigins");
+  expect(app).not.toContain("Bun.env.ALLOWED_ORIGINS");
+  expect(app).not.toContain("LYN-26");
+});
