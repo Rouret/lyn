@@ -30,13 +30,15 @@ Option `openapi: { path?, info: { title, version } }` du constructeur ; document
 
 ## Pilotage
 1. `createTestClient(app).get("/openapi.json")` sur une app construite avec `TEST_LYN_CONFIG` (verified)
-2. Même requête sur une app avec `auth` (base injoignable : la spec ne doit pas toucher la base) (unverified: à prouver)
+2. Même requête sur une app avec `auth` (base injoignable : la spec ne doit pas toucher la base) (verified)
 Preuve : document JSON lu dans la réponse.
 
 ## Intégration
 Recette : CLAUDE.md, section « Features » (un fichier + une entrée dans `BUILT_IN_FEATURES`).
 
 ## Pièges
+- `auth: "optional"` ne documente ni 401 ni 403 (Lyn n'en renvoie jamais) et ajoute `{}` à `security` (accès anonyme).
+- Les schémas de sécurité se lisent dans la config better-auth résolue (`$context`), une fois, sans requête SQL : le nom du cookie est `lyn.session_token` (préfixe Lyn).
 - Les schémas sont générés côté entrée (`io: "input"`) : un champ avec `.default()` n'est pas requis. Test « documents a body field with a default as optional ».
 - Une route wildcard devient `{wildcard}`, paramètre de chemin `string`. Test « turns a wildcard route into a path template with a string parameter ».
 - Les routes utilisateur s'ajoutent après le constructeur : la spec se calcule à la requête, pas à la création de la feature.

@@ -34,9 +34,34 @@ Every route you declare, with:
 - the default success status of the method (`200` for GET and PUT, `201`
   for POST, `204` for DELETE).
 
-For now only that success response is described: error responses,
-response bodies and authentication requirements are not documented yet.
-The document route itself and the authentication routes are not listed.
+Response bodies are not described. The document route itself and the
+authentication routes are not listed.
+
+## Errors
+
+Every error answers the same JSON shape, declared once as the `LynError`
+schema (`code` and `message` strings, an optional `cause`). A route
+documents the errors it can actually return:
+
+| Status | When |
+| --- | --- |
+| `400` | the route validates a `body`, `params` or `query` |
+| `401`, `403` | the route declares `auth: true`, `{ role }` or `{ permission }` |
+| `404` | the route's `{ permission }` guard reads an `organization` (a non-member gets a 404) |
+
+## Authentication
+
+With [auth](./auth.md), the document lists how a client
+can authenticate, under `components.securitySchemes`:
+
+- `sessionCookie`: the session cookie, under its real name;
+- `bearerAuth`: `Authorization: Bearer <token>`, when `bearer` is on;
+- `apiKey`: the `x-api-key` header, when `apiKey` is on.
+
+A route with `auth` lists each of them in `security`: any one is enough.
+A route with `auth: "optional"` also lists an empty requirement, since it
+answers without credentials too, and documents no `401` or `403`: a
+missing session runs the handler signed out.
 
 The document is public: no `auth` guard protects it, so anyone who can
 reach your API can read it.

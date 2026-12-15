@@ -1,5 +1,7 @@
 import { unwrapOptional } from "#lyn/coerce";
+import type { AuthGuard, AuthRuntime, LynAuthDefinition } from "#lyn/features/auth";
 import type { FeatureDefinition } from "#lyn/features/feature";
+import { HTTP_STATUS } from "#lyn/http-status";
 import type { AnyRoute } from "#lyn/types";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
 import z, { type ZodType } from "zod";
@@ -18,11 +20,15 @@ type Parameter = {
   required?: true;
   schema: JsonSchema;
 };
+type Response = { description: string; content?: { [JSON_MEDIA_TYPE]: { schema: JsonSchema } } };
+type SecurityRequirement = Record<string, string[]>;
 type Operation = {
   parameters?: Parameter[];
   requestBody?: { required: true; content: { [JSON_MEDIA_TYPE]: { schema: JsonSchema } } };
-  responses: Record<string, { description: string }>;
+  responses: Record<string, Response>;
+  security?: SecurityRequirement[];
 };
+type SecuritySchemes = Record<string, JsonSchema>;
 
 const OPENAPI_VERSION = "3.1.0";
 const DEFAULT_PATH = "/openapi.json";
@@ -32,6 +38,31 @@ const PATH_PARAM = /:([^/]+)/g;
 const WILDCARD_SEGMENT = /\/\*$/;
 const WILDCARD_PARAM = "wildcard";
 const UNTYPED_PATH_PARAM: JsonSchema = { type: "string" };
+const LYN_ERROR_SCHEMA_NAME = "LynError";
+const LYN_ERROR_SCHEMA: JsonSchema = {
+  type: "object",
+  properties: { code: { type: "string" }, message: { type: "string" }, cause: {} },
+  required: ["code", "message"],
+};
+const SESSION_COOKIE_SCHEME = "sessionCookie";
+const BEARER_SCHEME = "bearerAuth";
+const API_KEY_SCHEME = "apiKey";
+const PLUGIN_ID = { bearer: "bearer", apiKey: "api-key" } as const;
+// An empty requirement lets the client call without credentials.
+const ANONYMOUS: SecurityRequirement = {};
+
+const errorResponse = (description: string): Response => ({
+  description,
+  content: {
+    [JSON_MEDIA_TYPE]: { schema: { $ref: `#/components/schemas/${LYN_ERROR_SCHEMA_NAME}` } },
+  },
+});
+const ERROR_RESPONSES = {
+  [HTTP_STATUS.BAD_REQUEST]: errorResponse("Invalid request"),
+  [HTTP_STATUS.UNAUTHORIZED]: errorResponse("Not signed in"),
+  [HTTP_STATUS.FORBIDDEN]: errorResponse("Not allowed"),
+  [HTTP_STATUS.NOT_FOUND]: errorResponse("Organization not found, or not a member"),
+};
 
 const toJsonSchema = (schema: ZodType): JsonSchema =>
   z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
@@ -68,9 +99,35 @@ const queryParameters = (route: AnyRoute): Parameter[] => {
   });
 };
 
-const operationOf = (route: AnyRoute): Operation => {
+const hasSchema = (route: AnyRoute) =>
+  Boolean(route.validation?.body || route.validation?.params || route.validation?.query);
+
+// "optional" never answers 401 or 403: a missing or cross-origin session runs the handler signed out.
+const errorResponsesOf = (route: AnyRoute) => {
+  const guard: AuthGuard | undefined = route.validation?.auth;
+  const isEnforced = guard !== undefined && guard !== "optional";
+  return {
+    ...(hasSchema(route) && { [HTTP_STATUS.BAD_REQUEST]: ERROR_RESPONSES[HTTP_STATUS.BAD_REQUEST] }),
+    ...(isEnforced && {
+      [HTTP_STATUS.UNAUTHORIZED]: ERROR_RESPONSES[HTTP_STATUS.UNAUTHORIZED],
+      [HTTP_STATUS.FORBIDDEN]: ERROR_RESPONSES[HTTP_STATUS.FORBIDDEN],
+    }),
+    ...(typeof guard === "object" &&
+      "organization" in guard && { [HTTP_STATUS.NOT_FOUND]: ERROR_RESPONSES[HTTP_STATUS.NOT_FOUND] }),
+  };
+};
+
+const securityOf = (route: AnyRoute, schemes: SecuritySchemes): SecurityRequirement[] | undefined => {
+  const guard: AuthGuard | undefined = route.validation?.auth;
+  if (guard === undefined) return undefined;
+  const requirements = Object.keys(schemes).map((name) => ({ [name]: [] }));
+  return guard === "optional" ? [...requirements, ANONYMOUS] : requirements;
+};
+
+const operationOf = (route: AnyRoute, schemes: SecuritySchemes): Operation => {
   const parameters = [...pathParameters(route), ...queryParameters(route)];
   const body: ZodType | undefined = route.validation?.body;
+  const security = securityOf(route, schemes);
   return {
     ...(parameters.length > 0 && { parameters }),
     ...(body && {
@@ -81,29 +138,74 @@ const operationOf = (route: AnyRoute): Operation => {
     }),
     responses: {
       [getDefaultStatusFromMethod(route.method)]: { description: SUCCESS_DESCRIPTION },
+      ...errorResponsesOf(route),
     },
+    ...(security && { security }),
   };
 };
 
-const buildDocument = (info: OpenApiConfig["info"], routes: readonly AnyRoute[]) => {
+const securitySchemesOf = async (
+  auth: AuthRuntime,
+  apiKeyHeaders: readonly string[]
+): Promise<SecuritySchemes> => {
+  const context = await auth.$context;
+  const pluginIds = new Set(context.options.plugins?.map((plugin) => plugin.id));
+  const apiKeySchemes = pluginIds.has(PLUGIN_ID.apiKey)
+    ? apiKeyHeaders.map((header) => [
+        apiKeyHeaders.length === 1 ? API_KEY_SCHEME : `${API_KEY_SCHEME}-${header}`,
+        { type: "apiKey", in: "header", name: header },
+      ])
+    : [];
+  return {
+    [SESSION_COOKIE_SCHEME]: {
+      type: "apiKey",
+      in: "cookie",
+      name: context.authCookies.sessionToken.name,
+    },
+    ...(pluginIds.has(PLUGIN_ID.bearer) && { [BEARER_SCHEME]: { type: "http", scheme: "bearer" } }),
+    ...Object.fromEntries(apiKeySchemes),
+  };
+};
+
+const buildDocument = (
+  info: OpenApiConfig["info"],
+  routes: readonly AnyRoute[],
+  securitySchemes: SecuritySchemes | undefined
+) => {
   const paths: Record<string, Record<string, Operation>> = {};
   for (const route of routes) {
     const pathItem = (paths[toOpenApiPath(route.path)] ??= {});
-    pathItem[route.method.toLowerCase()] = operationOf(route);
+    pathItem[route.method.toLowerCase()] = operationOf(route, securitySchemes ?? {});
   }
-  return { openapi: OPENAPI_VERSION, info, paths };
+  return {
+    openapi: OPENAPI_VERSION,
+    info,
+    paths,
+    components: {
+      schemas: { [LYN_ERROR_SCHEMA_NAME]: LYN_ERROR_SCHEMA },
+      ...(securitySchemes && { securitySchemes }),
+    },
+  };
 };
 
 export const openapiFeature: FeatureDefinition = (config) => {
   const openapi = config.openapi;
   if (!openapi) return undefined;
   const path = openapi.path ?? DEFAULT_PATH;
+  const definition: LynAuthDefinition | undefined = config.auth;
 
   return {
-    create: () => {
+    create: ({ context }) => {
       const userRoutes: AnyRoute[] = [];
+      const auth = context.auth as AuthRuntime | undefined;
+      let securitySchemes: Promise<SecuritySchemes> | undefined;
+      const handler = async () => {
+        if (auth && definition)
+          securitySchemes ??= securitySchemesOf(auth, definition.apiKeyHeaders);
+        return buildDocument(openapi.info, userRoutes, await securitySchemes);
+      };
       return {
-        routes: [{ method: "GET", path, handler: () => buildDocument(openapi.info, userRoutes) }],
+        routes: [{ method: "GET", path, handler }],
         reservedPrefixes: [path],
         onRoute: (route) => userRoutes.push(route),
       };

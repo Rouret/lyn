@@ -61,12 +61,13 @@ type AuthRuntimeContext = {
       trustedProxyHeaders?: boolean;
       ipAddress?: { ipAddressHeaders?: string[] };
     };
+    plugins?: { id: string }[];
   };
 };
 
 type SessionRecord = { user: { role?: string | null }; session: { activeOrganizationId?: string | null } };
 
-type AuthRuntime = {
+export type AuthRuntime = {
   handler: (request: Request) => Promise<Response>;
   api: {
     getSession: (input: {
@@ -120,6 +121,8 @@ export type LynAuthDefinition<
   readonly __guardKinds?: { kinds: TGuardKinds };
   readonly basePath: string;
   readonly cookieDomain: string | undefined;
+  /** Headers that carry an API key on guarded routes; empty when keys don't open a session there. */
+  readonly apiKeyHeaders: readonly string[];
   /** Variables the definition needs, such as OAuth credentials. */
   readonly env: EnvConfig;
   readonly create: (input: AuthBuildInput) => AuthBuild;

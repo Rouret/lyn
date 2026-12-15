@@ -103,7 +103,7 @@ src/
                  GET+POST basePath/* routes, authenticate (getSession + Origin check), APIError mapping, logPath, pinned-options check,
                  the auth types (LynAuthDefinition, AuthOf, AuthContext, GuardOf, GuardContext)
     cors.ts      CorsConfig, corsFeature (onResponse: actual + preflight headers)
-    openapi.ts   OpenApiConfig, openapiFeature (GET path → OpenAPI 3.1 document of the user routes collected by onRoute)
+    openapi.ts   OpenApiConfig, openapiFeature (GET path → OpenAPI 3.1 document of the user routes collected by onRoute, LynError responses, auth security schemes)
     rate-limit.ts  RateLimitConfig, rateLimitFeature (onRequest: fixed window per key, in memory, 429 + Retry-After)
     database.ts  DatabaseConfig, databaseFeature (DATABASE_URL env, Bun SQL, snake_case, ping / close, Postgres SQLSTATE → 409/400), DatabaseContext, DatabaseOf
   router.ts    Segment trie: path validation, matching, params extraction
@@ -374,10 +374,21 @@ lists only user routes. The document is built on each request: paths
 `:id` → `{id}` and a trailing `*` → `{wildcard}`, path params (required, `{ type: "string" }` without a
 params schema), query params (required unless `.optional()`, unwrapped
 with `unwrapOptional` from `coerce.ts`), `requestBody` from
-`z.toJSONSchema(body)`, and only the method's default status in
-`responses`. `toJSONSchema` runs with `unrepresentable: "any"`, so a
+`z.toJSONSchema(body)`, the method's default status in `responses`, plus
+`LynError` errors (`components.schemas.LynError`): 400 when a
+body/params/query schema exists, 401 + 403 for `auth` guards other than
+`"optional"`, 404 for `{ permission, organization }`. `toJSONSchema` runs with `unrepresentable: "any"`, so a
 transform never turns the spec into a 500, and `io: "input"`, so a
 `.default()` field is not required.
+With auth, the feature reads `context.auth` (auth comes earlier in
+`BUILT_IN_FEATURES`) and builds `securitySchemes` once, on the first
+request, from `$context` (no SQL): `sessionCookie` (real
+`authCookies.sessionToken.name`), `bearerAuth` and `apiKey` when the
+`bearer` / `api-key` plugin ids are in `options.plugins`. API key header
+names come from `definition.apiKeyHeaders` (the plugin hides its
+options), empty with `customAPIKeyGetter`. Guarded routes list every
+scheme in `security` (OR), `"optional"` adds `{}`. Only type imports
+from `features/auth`: no better-auth at run time.
 
 ### Rate limit (`src/features/rate-limit.ts`)
 
