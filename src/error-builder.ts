@@ -94,7 +94,7 @@ export class ErrorBuilder<
   build(this: ErrorBuilder<true, true, true>): LynError {
     const { code, status, message, cause, headers } = this.parts;
     const error = new LynError(code!, status!, message!, cause);
-    for (const [name, value] of headers) error.headers.set(name, value);
+    for (const [name, value] of headers) error.headers.append(name, value);
     return error;
   }
 }

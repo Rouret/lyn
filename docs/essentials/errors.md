@@ -126,6 +126,7 @@ throw Busy.message(`Board ${slug} is busy`)
 ```
 
 `Busy` itself is unchanged, and each `.build()` creates a new error.
+Calling `.header` twice with the same name sends both values.
 
 ### Statuses must be errors
 

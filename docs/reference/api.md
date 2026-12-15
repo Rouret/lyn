@@ -18,7 +18,7 @@ import { defineConfig } from "@rouret/lyn/config";
 | `z` | Zod 4, re-exported |
 | `logger` | The pino logger used by Lyn · [Logging](../configuration/logging.md#your-own-logs) |
 | `ErrorBuilder` | Declares your own errors, thrown with `.build()` · [Errors](../essentials/errors.md#sending-your-own-errors) |
-| `LynError` | The class of every error Lyn answers, returned by `ErrorBuilder`'s `.build()` · [Errors](../essentials/errors.md#sending-your-own-errors) |
+| `LynError` | The class of Lyn's own errors and of the errors `ErrorBuilder` builds · [Errors](../essentials/errors.md#sending-your-own-errors) |
 | `LynEnvError` | Thrown by `new Lyn()` on invalid environment variables · [Environment variables](../configuration/environment-variables.md#when-something-is-wrong) |
 | `LynConfigError` | Thrown by `new Lyn()` or a route method on an invalid option or route · [Routing](../essentials/routing.md#mistakes-caught-at-startup) |
 | `LynDatabaseError` | Thrown by `listen()` when the database is unreachable · [Database](../integrations/database.md#startup-and-shutdown) |
