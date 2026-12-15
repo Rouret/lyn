@@ -36,7 +36,7 @@ Creates an app. Reads and checks the environment variables right away.
 | `rateLimit` | `{ max, windowMs?, key?, skip? }` | [Rate limiting](../configuration/rate-limiting.md) |
 | `database` | `{ schema, url?, pool?, logQueries?, migrateOnStart?, statementTimeoutMs? }` | [Database](../integrations/database.md) |
 | `auth` | the result of `defineAuth()`, needs `database` | [Authentication](../integrations/auth.md) |
-| `openapi` | `{ info: { title, version }, path? }` | [OpenAPI](../integrations/openapi.md) |
+| `openapi` | `{ info: { title, version }, path?, ui? }` | [OpenAPI](../integrations/openapi.md) |
 | `start.hideLynLogo` | `boolean` | [Server](../essentials/server.md#starting) |
 | `server.hostname` | `string`, default `"127.0.0.1"` | [Server](../essentials/server.md#who-can-reach-it) |
 | `server.allowedHosts` | `string[]`, default loopback names | [Server](../essentials/server.md#who-can-reach-it) |

@@ -1,6 +1,7 @@
 import { unwrapField } from "#lyn/coerce";
+import { LynConfigError } from "#lyn/config-error";
 import type { AuthGuard, AuthRuntime, LynAuthDefinition } from "#lyn/features/auth";
-import type { FeatureDefinition } from "#lyn/features/feature";
+import type { FeatureDefinition, FeatureRoute } from "#lyn/features/feature";
 import { HTTP_STATUS } from "#lyn/http-status";
 import type { AnyRoute } from "#lyn/types";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
@@ -11,6 +12,8 @@ export type OpenApiConfig = {
   path?: string;
   /** The API's name and version, shown by documentation tools. */
   info: { title: string; version: string };
+  /** Where a documentation page rendering the document is served, e.g. "/docs". Off by default. */
+  ui?: string;
 };
 
 type JsonSchema = Record<string, unknown>;
@@ -48,6 +51,19 @@ const SESSION_COOKIE_SCHEME = "sessionCookie";
 const BEARER_SCHEME = "bearerAuth";
 const API_KEY_SCHEME = "apiKey";
 const PLUGIN_ID = { bearer: "bearer", apiKey: "api-key" } as const;
+const SCALAR_SCRIPT = {
+  src: "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.1/dist/browser/standalone.js",
+  integrity: "sha384-/+P8jAh6vXrxoFm7hw4aezGHEyd1vRk5Q6zlQPwIkx+pM359uX7HyU9Js/ZnaqQb",
+} as const;
+// Scalar's bundle injects style elements and style attributes, hence 'unsafe-inline' for styles only.
+const PAGE_CSP_DIRECTIVES = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+];
 // An empty requirement lets the client call without credentials.
 const ANONYMOUS: SecurityRequirement = {};
 
@@ -186,10 +202,37 @@ const buildDocument = (
   };
 };
 
+const sha256Source = (text: string) =>
+  `'sha256-${new Bun.CryptoHasher("sha256").update(text).digest("base64")}'`;
+
+const documentationPage = (title: string, documentPath: string) => {
+  const inlineScript = `Scalar.createApiReference('#app', { url: ${JSON.stringify(documentPath)}, withDefaultFonts: false })`;
+  const html = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${Bun.escapeHTML(title)}</title>
+</head>
+<body>
+<div id="app"></div>
+<script src="${SCALAR_SCRIPT.src}" integrity="${SCALAR_SCRIPT.integrity}" crossorigin="anonymous"></script>
+<script>${inlineScript}</script>
+</body>
+</html>
+`;
+  const csp = [
+    `script-src ${SCALAR_SCRIPT.src} ${sha256Source(inlineScript)}`,
+    ...PAGE_CSP_DIRECTIVES,
+  ].join("; ");
+  return { html, headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp } };
+};
+
 export const openapiFeature: FeatureDefinition = (config) => {
   const openapi = config.openapi;
   if (!openapi) return undefined;
   const path = openapi.path ?? DEFAULT_PATH;
+  const ui = openapi.ui;
+  if (ui === path) throw new LynConfigError("openapi.ui must differ from openapi.path");
   const definition: LynAuthDefinition | undefined = config.auth;
 
   return {
@@ -205,9 +248,14 @@ export const openapiFeature: FeatureDefinition = (config) => {
           });
         return buildDocument(openapi.info, userRoutes, await securitySchemes);
       };
+      const routes: FeatureRoute[] = [{ method: "GET", path, handler }];
+      if (ui !== undefined) {
+        const page = documentationPage(openapi.info.title, path);
+        routes.push({ method: "GET", path: ui, handler: () => new Response(page.html, { headers: page.headers }) });
+      }
       return {
-        routes: [{ method: "GET", path, handler }],
-        reservedPrefixes: [path],
+        routes,
+        reservedPrefixes: routes.map((route) => route.path),
         onRoute: (route) => userRoutes.push(route),
       };
     },

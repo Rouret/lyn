@@ -253,6 +253,17 @@ it("[OPENAPI/AC-7] requires a title and a version in openapi.info", () => {
   expect(true).toBe(true);
 });
 
+it("[OPENAPI/AC-20] takes the documentation page path inside openapi", () => {
+  new Lyn({ ...TEST_LYN_CONFIG, openapi: { info: { title: "Shop", version: "1.0.0" }, ui: "/docs" } });
+  const invalid = () => [
+    // @ts-expect-error ui is a path
+    new Lyn({ ...TEST_LYN_CONFIG, openapi: { info: { title: "Shop", version: "1.0.0" }, ui: true } }),
+    // @ts-expect-error ui belongs to openapi
+    new Lyn({ ...TEST_LYN_CONFIG, ui: "/docs" }),
+  ];
+  expect(invalid).toBeFunction();
+});
+
 it("[USAGE/AC-4] accepts common zod schemas in the body and types them", () => {
   new Lyn(TEST_LYN_CONFIG).post(
     "/events",
