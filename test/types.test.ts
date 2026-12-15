@@ -312,6 +312,6 @@ it("[HTTP-METHODS/AC-3] types patch like put and keeps get bodiless", () => {
   // @ts-expect-error get takes no body schema
   app.get("/catalog", () => [], { body: z.object({ name: z.string() }) });
   // @ts-expect-error ctx.db only exists with a database
-  app.patch("/items/:id", ({ db }) => db);
+  app.patch("/stock/:id", ({ db }) => db);
   expect(true).toBe(true);
 });
