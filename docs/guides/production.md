@@ -17,6 +17,7 @@ packages that into a Docker image and runs it from CI.
 | `server.clientIp` set for your proxy | See [Client IP](../essentials/server.md#client-ip) |
 | With auth: `BETTER_AUTH_SECRET` and an `https` `BETTER_AUTH_URL` from secrets, `email.send` set | See [Authentication](../integrations/auth.md#production) |
 | The best practices checklist is done | See [Before you ship](best-practices.md#before-you-ship) |
+| The security checklist is done | See [Security checklist](security-checklist.md) |
 
 ## The entry point
 

@@ -61,6 +61,7 @@ export default defineConfig({
         text: "Guides",
         items: [
           { text: "Best practices", link: "/guides/best-practices" },
+          { text: "Security checklist", link: "/guides/security-checklist" },
           { text: "Testing", link: "/guides/testing" },
           { text: "Performance", link: "/guides/performance" },
           { text: "Production", link: "/guides/production" },

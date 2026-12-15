@@ -666,8 +666,8 @@ Done: routes, lifecycle, body/params/query validation, logger, env vars,
 CORS, Postgres with Drizzle, documentation, CLI and migrations, example
 project, publish to npm, auth (email + password, social, magic link,
 email codes, two-factor, passkeys, bearer, roles, organizations, API keys,
-JWT).
-Todo: Redis rate-limit storage for auth, security checklist.
+JWT), security checklist.
+Todo: Redis rate-limit storage for auth.
 
 ## Factory
 

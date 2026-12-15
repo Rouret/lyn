@@ -250,3 +250,4 @@ sql.raw(`select * from users where email = '${body.email}'`)  // ❌ injection
 - [ ] Secrets are in environment variables
 - [ ] Rate limiting is on, keyed on your proxy's header
 - [ ] The [production checklist](production.md#checklist) is done
+- [ ] The [security checklist](security-checklist.md) is done
