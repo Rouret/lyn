@@ -6,6 +6,7 @@ import {
   AUTH_ENV,
   authRequest,
   BASE_URL,
+  cookieOf,
   createTables,
   dropTables,
   flushEmails,
@@ -254,6 +255,79 @@ describe.skipIf(!TEST_DATABASE_URL)("auth (Postgres)", () => {
     });
 
     expect(response.status).toBe(403);
+  });
+
+  it("turns a redirect thrown by auth.api into a 302", async () => {
+    const { app } = createAuthApp();
+    app.get("/verify", ({ auth }) =>
+      auth.api.verifyEmail({ query: { token: "not-a-token", callbackURL: "/welcome" } })
+    );
+
+    const response = await authRequest(app, "/verify");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toStartWith("/welcome?error=");
+  });
+
+  it("refuses to link a Google sign-in to an account whose email was never verified", async () => {
+    const victim = uniqueEmail();
+    let googleEmail = uniqueEmail();
+    const { app } = createAuthApp({
+      social: {
+        google: {
+          clientId: "google-client",
+          clientSecret: "google-secret",
+          getUserInfo: async () => ({
+            user: { id: `google-${googleEmail}`, email: googleEmail, name: "Ada", emailVerified: true },
+            data: { sub: `google-${googleEmail}` },
+          }),
+        },
+      },
+    });
+    const fetchToken = spyOn(globalThis, "fetch").mockImplementation((async () =>
+      Response.json({ access_token: "access", token_type: "Bearer", expires_in: 3600 })) as unknown as typeof fetch);
+    const signInWithGoogle = async () => {
+      const start = await authRequest(app, "/api/auth/sign-in/social", {
+        body: { provider: "google", callbackURL: "/home" },
+      });
+      const { url } = (await start.json()) as { url: string };
+      const state = new URL(url).searchParams.get("state");
+      return authRequest(app, `/api/auth/callback/google?code=code&state=${state}`, { cookie: cookieOf(start) });
+    };
+
+    try {
+      const newUser = await signInWithGoogle();
+      expect(newUser.headers.get("location")).toBe("/home");
+      expect(cookieOf(newUser)).toContain("lyn.session_token=");
+
+      await authRequest(app, "/api/auth/sign-up/email", { body: { email: victim, password: PASSWORD, name: "Mallory" } });
+      googleEmail = victim;
+      const hijack = await signInWithGoogle();
+
+      expect(hijack.status).toBe(302);
+      expect(hijack.headers.get("location")).toContain("error=account_not_linked");
+      expect(cookieOf(hijack)).not.toContain("lyn.session_token=");
+      const accounts = await sql`select a.provider_id from account a join "user" u on u.id = a.user_id where u.email = ${victim}`;
+      expect(accounts.map((row: { provider_id: string }) => row.provider_id)).toEqual(["credential"]);
+    } finally {
+      fetchToken.mockRestore();
+    }
+  });
+
+  it("lets a client try again once its rate-limit window is over", async () => {
+    const { app } = createAuthApp();
+    const ip = uniqueIp();
+    const attempt = () =>
+      authRequest(app, "/api/auth/sign-in/email", { body: { email: uniqueEmail(), password: PASSWORD }, ip });
+
+    for (let index = 0; index < 5; index++) await attempt();
+    expect((await attempt()).status).toBe(429);
+    try {
+      setSystemTime(new Date(Date.now() + 61_000));
+      expect((await attempt()).status).toBe(401);
+    } finally {
+      setSystemTime();
+    }
   });
 
   it("refuses to listen when a plugin turns a security check off", async () => {
