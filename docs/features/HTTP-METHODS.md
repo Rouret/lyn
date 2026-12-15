@@ -20,6 +20,10 @@ verified_sha: pending
 - AC-3 `app.patch(path, handler, validation?)` registers a PATCH route, typed like `put` (body, params, query, auth guards), default status 200.
 - AC-4 The OpenAPI document lists PATCH operations, and no HEAD operation.
 - AC-5 `HEAD` on a path without a GET route answers 405 like any other method.
+- AC-6 A cookie-authenticated PATCH from an untrusted origin answers 403 `CSRF`, like POST, PUT and DELETE.
+- AC-7 `HEAD` on the auth routes (`basePath/*`) answers 405 and never reaches better-auth; their `Allow` lists no HEAD.
+- AC-8 `HEAD` goes through the same pipeline as GET: a guarded route answers 401 without a session, CORS headers are kept, the rate limit counts it, and an error answer has no body either.
+- AC-9 A 204 answer has no body and no `Content-Type` through `handle()` too, even when a DELETE handler returns a value.
 
 ## Steering
 1. `createTestClient(app).send(method, path)` on an app built with `TEST_LYN_CONFIG` (verified)

@@ -80,3 +80,38 @@ describe("HTTP methods", () => {
     expect(response.headers.get("allow")).toBe("POST, OPTIONS");
   });
 });
+
+describe("HEAD through the request pipeline", () => {
+  it("[HTTP-METHODS/AC-8] keeps CORS headers, counts in the rate limit and drops error bodies", async () => {
+    const origin = "https://app.example.com";
+    const app = new Lyn({ ...TEST_LYN_CONFIG, cors: { origin: [origin] }, rateLimit: { max: 1, key: () => "client" } })
+      .get("/items", () => [{ id: 1 }], { query: z.object({ page: z.number().optional() }) });
+    const head = (path: string) => app.handle(new Request(`http://localhost${path}`, { method: "HEAD", headers: { origin } }));
+
+    const first = await head("/items");
+    expect(first.status).toBe(200);
+    expect(first.headers.get("access-control-allow-origin")).toBe(origin);
+
+    const limited = await head("/items");
+    expect(limited.status).toBe(429);
+    expect(await limited.text()).toBe("");
+  });
+
+  it("[HTTP-METHODS/AC-8] drops the body of a validation error on HEAD", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).get("/items", () => [], { query: z.object({ page: z.number() }) });
+
+    const response = await app.handle(new Request("http://localhost/items?page=x", { method: "HEAD" }));
+    expect(response.status).toBe(400);
+    expect(response.headers.get("content-type")).toMatch(/^application\/json/);
+    expect(await response.text()).toBe("");
+  });
+});
+
+it("[HTTP-METHODS/AC-9] answers a 204 without a body or Content-Type", async () => {
+  const app = new Lyn(TEST_LYN_CONFIG).delete("/items/:id", () => ({ deleted: true }));
+
+  const response = await app.handle(new Request("http://localhost/items/1", { method: "DELETE" }));
+  expect(response.status).toBe(204);
+  expect(response.headers.get("content-type")).toBeNull();
+  expect(await response.text()).toBe("");
+});
