@@ -15,6 +15,17 @@ new Lyn({
 
 CORS is **disabled** when the option is absent: Lyn sends no CORS header.
 
+To read the origins from an [environment variable](./environment-variables.md), pass a
+function instead: it receives the typed `app.env` and is called once, at
+startup.
+
+```ts
+new Lyn({
+  env: { allowedOrigins: { name: "ALLOWED_ORIGINS", type: "string" } },
+  cors: (env) => ({ origin: env.allowedOrigins.split(",") }),
+});
+```
+
 ## Options
 
 | Option | Type | Default |

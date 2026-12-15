@@ -21,6 +21,12 @@ export type CorsConfig = {
   maxAge?: number;
 };
 
+/** A `CorsConfig`, or a function building it from the parsed `app.env`. */
+export type CorsOption<TEnv> = CorsConfig | ((env: TEnv) => CorsConfig);
+
+export const resolveCorsConfig = <TEnv>(cors: CorsOption<TEnv>, env: TEnv): CorsConfig =>
+  typeof cors === "function" ? cors(env) : cors;
+
 const DEFAULT_MAX_AGE_SECONDS = 600;
 
 const assertValidCorsConfig = (config: CorsConfig) => {
@@ -94,10 +100,11 @@ const applyCors = (
 
 export const corsFeature: FeatureDefinition = ({ cors }) => {
   if (!cors) return undefined;
-  assertValidCorsConfig(cors);
   return {
-    create: () => ({
-      onResponse: (request, response) => applyCors(request, response, cors),
-    }),
+    create: ({ app }) => {
+      const config = resolveCorsConfig(cors, app);
+      assertValidCorsConfig(config);
+      return { onResponse: (request, response) => applyCors(request, response, config) };
+    },
   };
 };
