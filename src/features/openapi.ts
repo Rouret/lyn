@@ -80,8 +80,8 @@ const ERROR_RESPONSES = {
   [HTTP_STATUS.NOT_FOUND]: errorResponse("Organization not found, or not a member"),
 };
 
-const toJsonSchema = (schema: ZodType): JsonSchema =>
-  z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
+const toJsonSchema = (schema: ZodType, io: "input" | "output" = "input"): JsonSchema =>
+  z.toJSONSchema(schema, { io, unrepresentable: "any" });
 
 const toOpenApiPath = (path: string) =>
   path.replace(PATH_PARAM, "{$1}").replace(WILDCARD_SEGMENT, `/{${WILDCARD_PARAM}}`);
@@ -141,6 +141,7 @@ const securityOf = (route: AnyRoute, schemes: SecuritySchemes): SecurityRequirem
 const operationOf = (route: AnyRoute, schemes: SecuritySchemes): Operation => {
   const parameters = [...pathParameters(route), ...queryParameters(route)];
   const body: ZodType | undefined = route.validation?.body;
+  const response: ZodType | undefined = route.validation?.response;
   const security = securityOf(route, schemes);
   return {
     ...(parameters.length > 0 && { parameters }),
@@ -151,7 +152,10 @@ const operationOf = (route: AnyRoute, schemes: SecuritySchemes): Operation => {
       },
     }),
     responses: {
-      [getDefaultStatusFromMethod(route.method)]: { description: SUCCESS_DESCRIPTION },
+      [getDefaultStatusFromMethod(route.method)]: {
+        description: SUCCESS_DESCRIPTION,
+        ...(response && { content: { [JSON_MEDIA_TYPE]: { schema: toJsonSchema(response, "output") } } }),
+      },
       ...errorResponsesOf(route),
     },
     ...(security && { security }),

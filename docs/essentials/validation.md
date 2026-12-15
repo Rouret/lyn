@@ -158,8 +158,42 @@ has the wrong type, a key that is not an array field is sent twice
   (`"page" in query` is `false`); a key with a `.default()` gets its
   default.
 
+## Response
+
+A `response` schema checks what the handler returns, and types it: a
+returned value that doesn't match the schema's input is a type error.
+
+```ts
+const publicUser = z.object({ id: z.uuid(), email: z.email() });
+
+app.get(
+  "/users/:id",
+  async ({ db, params }) => {
+    const [user] = await db.select().from(users).where(eq(users.id, params.id));
+    return user!; // { id, email, passwordHash }
+  },
+  { response: publicUser }
+);
+// → { "id": "…", "email": "ada@example.com" }
+```
+
+The client receives the parsed value:
+
+- keys an object schema doesn't declare are removed, so a column you
+  forgot to leave out is never sent;
+- transforms run, so `z.date().transform((date) => date.getTime())`
+  sends a number.
+
+`set.status` and `set.headers` still apply. A returned `Response` is
+sent as is, without the schema.
+
+A value the schema rejects is a bug in the handler, not in the request:
+the client gets the same `500 INTERNAL_SERVER_ERROR` as any unexpected
+error, and the log line lists where the value failed (the keys and the
+Zod issue codes), never the values.
+
 ::: info Not supported yet
 - Validating headers and cookies.
-- Validating the response body.
+- Async refinements and transforms in a `response` schema.
 - Objects and nested arrays in the query string.
 :::

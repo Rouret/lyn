@@ -55,7 +55,7 @@ app.delete(path, handler, validation?)
 ```
 
 Each returns the app, for chaining. `validation` is
-`{ body?, params?, query?, auth? }`, with no `body` on `get`. `auth` is
+`{ body?, params?, query?, auth?, response? }`, with no `body` on `get`. `auth` is
 `true`, `"optional"`, `{ role }` or `{ permission, organization }`, see [Protecting routes](../integrations/auth.md#protecting-routes).
 See [Routing](../essentials/routing.md) and [Validation](../essentials/validation.md).
 

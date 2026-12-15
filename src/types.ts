@@ -212,7 +212,8 @@ export type Validation<
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
   TGuard extends AuthGuard | undefined = undefined,
-  TPath extends string = string
+  TPath extends string = string,
+  TResponseSchema extends PotentialAnySchema = undefined
 > = {
   body?: TBodySchema;
   params?: TParamsSchema & NoInfer<PathParamsCheck<TPath, TParamsSchema>>;
@@ -224,17 +225,32 @@ export type Validation<
    * `{ permission, organization }`: `404` for non-members, `403` without the permission.
    */
   auth?: TGuard;
+  /**
+   * The handler's return value is parsed with it before it is sent: keys an
+   * object schema does not declare are stripped. A value it rejects answers
+   * `500 INTERNAL_SERVER_ERROR`. A returned `Response` is sent as is.
+   */
+  response?: TResponseSchema;
 };
 export type RouteHandlerBodyResponse = string | object | null | void;
+
+type ValidatedResponse<TSchema extends AnySchema> = z.input<TSchema> | Response;
+
+export type HandlerResponse<TResponseSchema extends PotentialAnySchema> =
+  TResponseSchema extends AnySchema
+    ? ValidatedResponse<TResponseSchema> | Promise<ValidatedResponse<TResponseSchema>>
+    : RouteHandlerBodyResponse;
+
 export type RouteHandler<
   TBodySchema extends PotentialAnySchema = undefined,
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
   TAppContext = {},
-  TPath extends string = string
+  TPath extends string = string,
+  TResponseSchema extends PotentialAnySchema = undefined
 > = (
   ctx: Context<TBodySchema, TParamsSchema, TQuerySchema, TAppContext, TPath>
-) => RouteHandlerBodyResponse;
+) => HandlerResponse<TResponseSchema>;
 
 export type RoutePath = string;
 export type Route<
@@ -242,12 +258,13 @@ export type Route<
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
   TAppContext = {},
-  TPath extends string = string
+  TPath extends string = string,
+  TResponseSchema extends PotentialAnySchema = undefined
 > = {
   path: TPath;
-  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, TAppContext, TPath>;
-  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined, TPath>;
+  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, TAppContext, TPath, TResponseSchema>;
+  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined, TPath, TResponseSchema>;
   method: LynSupportedMethods;
 };
 
-export type AnyRoute = Route<any, any, any, any, any>;
+export type AnyRoute = Route<any, any, any, any, any, any>;
