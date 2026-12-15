@@ -62,19 +62,19 @@ client:
 
 ## Sending your own errors
 
-To answer with your own status and code, throw a `LynError`. Its
-arguments are the `code`, the `status` and the `message`:
+Declare your errors once with `ErrorBuilder`, then throw them from any
+handler with `.build()`:
 
 ```ts
-import { LynError } from "@rouret/lyn";
+import { ErrorBuilder } from "@rouret/lyn";
 
-const notFound = (message: string) => new LynError("NOT_FOUND", 404, message);
+const UserNotFound = ErrorBuilder.notFound("USER_NOT_FOUND", "User not found");
 
 .get(
   "/users/:id",
   ({ params }) => {
     const user = users.find((user) => user.id === params.id);
-    if (!user) throw notFound("User not found");
+    if (!user) throw UserNotFound.build();
     return user;
   },
   { params: z.object({ id: z.string() }) }
@@ -82,25 +82,56 @@ const notFound = (message: string) => new LynError("NOT_FOUND", 404, message);
 ```
 
 ```json
-{ "code": "NOT_FOUND", "message": "User not found" }
+{ "code": "USER_NOT_FOUND", "message": "User not found" }
 ```
 
-An optional fourth argument is sent as the body's `cause`, and headers
-set on `error.headers` are added to the response:
+Each common status has a shortcut taking the `code` and the `message`:
+
+| Shortcut | Status |
+| --- | --- |
+| `ErrorBuilder.badRequest` | `400` |
+| `ErrorBuilder.unauthorized` | `401` |
+| `ErrorBuilder.forbidden` | `403` |
+| `ErrorBuilder.notFound` | `404` |
+| `ErrorBuilder.conflict` | `409` |
+| `ErrorBuilder.tooManyRequests` | `429` |
+
+For any other status, start from `ErrorBuilder.status()` and add the code
+and the message, in any order:
 
 ```ts
-const error = new LynError("BUSY", 503, "Try again later", { retryIn: 5 });
-error.headers.set("Retry-After", "5");
-throw error;
+const Teapot = ErrorBuilder.status(418).code("TEAPOT").message("I am a teapot");
+```
+
+`.build()` is a type error until the code, the status and the message
+are all set.
+
+### Adding details when you throw
+
+A builder never changes: each step returns a new one. So a declared error
+is a safe starting point. Derive from it at the throw site to change the
+message, add a `cause` sent in the body, or add headers:
+
+```ts
+const Busy = ErrorBuilder.status(503).code("BUSY").message("Try again later");
+
+throw Busy.message(`Board ${slug} is busy`)
+  .cause({ retryIn: 5 })
+  .header("Retry-After", "5")
+  .build();
 ```
 
 ```json
-{ "code": "BUSY", "message": "Try again later", "cause": { "retryIn": 5 } }
+{ "code": "BUSY", "message": "Board roadmap is busy", "cause": { "retryIn": 5 } }
 ```
 
-`code` must be a string and `status` an integer from `400` to `599`.
-Otherwise the error is treated as unexpected: the client gets a generic
-`500` and the error is logged.
+`Busy` itself is unchanged, and each `.build()` creates a new error.
+
+### Statuses must be errors
+
+The status must be an integer from `400` to `599`. Any other value throws
+a `LynConfigError` where the error is declared, so a mistake shows up at
+startup, not on a request.
 
 Keep messages for humans: no SQL, paths or other users' data. See
 [Keep errors boring](../guides/best-practices.md#keep-errors-boring).

@@ -6,7 +6,7 @@ explains it.
 ## Exports
 
 ```ts
-import { Lyn, z, logger, LynEnvError, LynConfigError, LynDatabaseError, LynAuthError } from "@rouret/lyn";
+import { Lyn, z, logger, ErrorBuilder, LynError, LynEnvError, LynConfigError, LynDatabaseError, LynAuthError } from "@rouret/lyn";
 import { pgTable, text, eq, sql /* … */ } from "@rouret/lyn/db";
 import { defineAuth, html, type AuthEmail /* better-auth plugins */ } from "@rouret/lyn/auth";
 import { defineConfig } from "@rouret/lyn/config";
@@ -17,6 +17,8 @@ import { defineConfig } from "@rouret/lyn/config";
 | `Lyn` | The application class |
 | `z` | Zod 4, re-exported |
 | `logger` | The pino logger used by Lyn · [Logging](../configuration/logging.md#your-own-logs) |
+| `ErrorBuilder` | Declares your own errors, thrown with `.build()` · [Errors](../essentials/errors.md#sending-your-own-errors) |
+| `LynError` | The class of every error Lyn answers, returned by `ErrorBuilder`'s `.build()` · [Errors](../essentials/errors.md#sending-your-own-errors) |
 | `LynEnvError` | Thrown by `new Lyn()` on invalid environment variables · [Environment variables](../configuration/environment-variables.md#when-something-is-wrong) |
 | `LynConfigError` | Thrown by `new Lyn()` or a route method on an invalid option or route · [Routing](../essentials/routing.md#mistakes-caught-at-startup) |
 | `LynDatabaseError` | Thrown by `listen()` when the database is unreachable · [Database](../integrations/database.md#startup-and-shutdown) |

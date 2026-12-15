@@ -1,9 +1,9 @@
-import { LynError, z } from "@rouret/lyn";
+import { z } from "@rouret/lyn";
 import { and, eq, sql } from "@rouret/lyn/db";
 import type { App } from "../app";
 import { PRIVATE_POST_COLUMNS } from "../db/public-columns";
 import { posts, votes } from "../db/schema";
-import { isForeignKeyViolation, isUniqueViolation } from "../errors";
+import { AlreadyVoted, isForeignKeyViolation, isUniqueViolation, PostNotFound, VoteNotFound } from "../errors";
 
 const postParams = z.object({ id: z.uuid() });
 
@@ -17,7 +17,7 @@ export const registerPostRoutes = (app: App) =>
           where: eq(posts.id, params.id),
           with: { board: { columns: { slug: true, name: true } } },
         });
-        if (!post) throw new LynError("POST_NOT_FOUND", 404, "Post not found");
+        if (!post) throw PostNotFound.build();
         return post;
       },
       { params: postParams }
@@ -39,9 +39,9 @@ export const registerPostRoutes = (app: App) =>
           });
         } catch (error) {
           if (isUniqueViolation(error))
-            throw new LynError("ALREADY_VOTED", 409, "You already voted for this post");
+            throw AlreadyVoted.build();
           if (isForeignKeyViolation(error))
-            throw new LynError("POST_NOT_FOUND", 404, "Post not found");
+            throw PostNotFound.build();
           throw error;
         }
       },
@@ -64,7 +64,7 @@ export const registerPostRoutes = (app: App) =>
             .where(eq(posts.id, params.id));
           return true;
         });
-        if (!removed) throw new LynError("VOTE_NOT_FOUND", 404, "No vote to remove");
+        if (!removed) throw VoteNotFound.build();
       },
       { params: postParams, auth: true }
     );
