@@ -40,7 +40,7 @@ Constructor option `openapi: { path?, info: { title, version } }`; the document 
 ## Steering
 1. `createTestClient(app).get("/openapi.json")` on an app built with `TEST_LYN_CONFIG` (verified)
 2. Same request on an app with `auth` (unreachable database: the document must not touch it) (verified)
-3. `bun run dev` sandbox with `openapi.ui`, open the page in a browser: the reference renders, the console shows no CSP violation (unverified: to prove)
+3. `bun run dev` sandbox with `openapi.ui`, open the page in a browser: the reference renders, the console shows no CSP violation (verified)
 Proof: JSON document read from the response; HTML page and its CSP header.
 
 ## Integration
