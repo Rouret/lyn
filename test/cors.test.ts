@@ -56,7 +56,7 @@ describe("CORS disabled (default)", () => {
     const response = await preflight(createApp(), APP_ORIGIN);
 
     expect(response.status).toBe(204);
-    expect(response.headers.get("allow")).toBe("GET, POST, OPTIONS");
+    expect(response.headers.get("allow")).toBe("GET, HEAD, POST, OPTIONS");
     expect(corsHeadersOf(response)).toEqual({});
   });
 });
@@ -212,7 +212,7 @@ describe("CORS preflight", () => {
     expect(response.status).toBe(204);
     expect(corsHeadersOf(response)).toEqual({
       "access-control-allow-origin": APP_ORIGIN,
-      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
       "access-control-allow-headers": "content-type, x-trace",
       "access-control-max-age": "600",
       vary: "Origin",

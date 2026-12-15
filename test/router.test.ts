@@ -78,6 +78,19 @@ describe("router", () => {
     expect(router.match("POST", "/users/42")).toMatchObject({ route: create });
   });
 
+  it("stores a route under the method it is added with", () => {
+    const list = route("GET", "/users");
+    const router = createRouter();
+    router.add(list);
+    router.add(list, "HEAD");
+
+    expect(router.match("HEAD", "/users")).toMatchObject({ route: list });
+    expect(router.match("PUT", "/users")).toEqual({
+      status: "method_not_allowed",
+      allowedMethods: ["GET", "HEAD"],
+    });
+  });
+
   it("matches a static path written with extra slashes", () => {
     const me = route("GET", "/users/me");
     const router = routerWith(me);

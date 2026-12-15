@@ -3,7 +3,7 @@ id: ENV
 from: []
 paths: [src/env.ts, src/index.ts, src/types.ts]
 verify: NODE_ENV=lyn-test bun test test/env.test.ts test/env-default.test.ts test/types.test.ts
-verified_sha:
+verified_sha: e083ac7
 ---
 # Typed environment variables
 

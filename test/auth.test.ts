@@ -47,6 +47,7 @@ const createAuthApp = (authConfig: Partial<AuthConfig> = {}, url = TEST_DATABASE
         body: z.object({ text: z.string() }),
       })
       .post("/feed", ({ user }) => ({ userId: user?.id ?? null }), { auth: "optional" })
+      .patch("/notes/:id", ({ user, params }) => ({ id: params.id, userId: user.id }), { auth: true })
   );
   runningApps.push(app);
   return { app, emails };
@@ -119,6 +120,31 @@ describe.skipIf(!TEST_DATABASE_URL)("auth (Postgres)", () => {
       headers: { origin: "https://evil.example.com" },
     });
     expect(await optional.json()).toEqual({ userId: null });
+  });
+
+  it("[HTTP-METHODS/AC-6] checks the Origin of cookie-authenticated PATCH", async () => {
+    const { app, emails } = createAuthApp();
+    const { cookie } = await signIn(app, await signUpVerified(app, emails));
+    const patch = (origin: string) =>
+      authRequest(app, "/notes/1", { method: "PATCH", cookie, headers: { origin } });
+
+    expect((await patch(BASE_URL)).status).toBe(200);
+    const crossOrigin = await patch("https://evil.example.com");
+    expect(crossOrigin.status).toBe(403);
+    expect(await crossOrigin.json()).toMatchObject({ code: "CSRF" });
+  });
+
+  it("[HTTP-METHODS/AC-7] answers 405 to HEAD on the auth routes", async () => {
+    const { app, emails } = createAuthApp();
+    const { cookie } = await signIn(app, await signUpVerified(app, emails));
+
+    for (const path of ["/api/auth/get-session", "/api/auth/verify-email?token=x"]) {
+      const response = await authRequest(app, path, { method: "HEAD", cookie });
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).not.toContain("HEAD");
+      expect(response.headers.get("set-cookie")).toBeNull();
+    }
+    expect((await authRequest(app, "/me", { method: "HEAD" })).status).toBe(401);
   });
 
   it("forwards the refreshed session cookie", async () => {

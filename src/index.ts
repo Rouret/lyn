@@ -38,6 +38,7 @@ import {
   invalidHostResponse,
   isPromiseLike,
   pathnameOf,
+  withoutForbiddenBody,
   resolveRequestTimeoutMs,
   securityHeadersFor,
   type RouteGuards,
@@ -53,6 +54,7 @@ import {
   type RequestLogger,
 } from "#lyn/request-log";
 import { createRouter, isUnderPrefix } from "#lyn/router";
+import { IMPLICIT_METHOD, type LynSupportedMethods } from "#lyn/http-method";
 import { forgetOnShutdownSignal, stopOnShutdownSignal } from "#lyn/shutdown";
 import type {
   AnyRoute,
@@ -102,6 +104,29 @@ const isDefined = <T>(value: T | undefined): value is T => value !== undefined;
 type AppContext<TSchema, TAuth, TGuard> = DatabaseContext<TSchema> &
   AuthContext<TAuth> &
   GuardContext<TAuth, TGuard>;
+
+type RouteMethod<TSelf, TSchema, TAuth> = <
+  const TPath extends string,
+  TBodySchema extends PotentialAnySchema = undefined,
+  TParamsSchema extends ParamsSchema = undefined,
+  TQuerySchema extends QuerySchema = undefined,
+  const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
+>(
+  path: TPath,
+  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath>,
+  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
+) => TSelf;
+
+type BodilessRouteMethod<TSelf, TSchema, TAuth> = <
+  const TPath extends string,
+  TParamsSchema extends ParamsSchema = undefined,
+  TQuerySchema extends QuerySchema = undefined,
+  const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema, TPath>> = undefined
+>(
+  path: TPath,
+  handler: RouteHandler<undefined, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath>,
+  validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath>
+) => TSelf;
 
 type AuthNeedsDatabase<TAuth> = [TAuth] extends [undefined] ? {} : { database: object };
 
@@ -199,86 +224,23 @@ class Lyn<
     return this.appContext.auth as AuthOf<TAuth>;
   }
 
-  get<
-    const TPath extends string,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      undefined,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "GET" });
-    return this;
-  }
+  readonly get: BodilessRouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("GET", { path, handler, validation });
 
-  post<
-    const TPath extends string,
-    TBodySchema extends PotentialAnySchema = undefined,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      TBodySchema,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "POST" });
-    return this;
-  }
+  readonly post: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("POST", { path, handler, validation });
 
-  delete<
-    const TPath extends string,
-    TBodySchema extends PotentialAnySchema = undefined,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      TBodySchema,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "DELETE" });
-    return this;
-  }
+  readonly put: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("PUT", { path, handler, validation });
 
-  put<
-    const TPath extends string,
-    TBodySchema extends PotentialAnySchema = undefined,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      TBodySchema,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "PUT" });
+  readonly patch: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("PATCH", { path, handler, validation });
+
+  readonly delete: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("DELETE", { path, handler, validation });
+
+  private register(method: LynSupportedMethods, route: Omit<AnyRoute, "method">): this {
+    this.addRoute({ ...route, method });
     return this;
   }
 
@@ -293,6 +255,7 @@ class Lyn<
         `Route ${route.method} ${route.path} declares auth, but no auth is configured: pass auth to new Lyn()`
       );
     this.router.add(route);
+    if (route.method === "GET") this.router.add(route, IMPLICIT_METHOD.HEAD);
     for (const feature of this.features) feature.onRoute?.(route);
   }
 
@@ -412,9 +375,12 @@ class Lyn<
       startedAt: number;
     }
   ): Response {
-    const response = this.features.reduce(
-      (current, feature) => feature.onResponse?.(request, current) ?? current,
-      routedResponse
+    const response = withoutForbiddenBody(
+      request,
+      this.features.reduce(
+        (current, feature) => feature.onResponse?.(request, current) ?? current,
+        routedResponse
+      )
     );
 
     logRequest(requestLogger, {

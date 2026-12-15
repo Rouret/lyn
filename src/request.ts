@@ -15,6 +15,7 @@ import {
   type RequestLogger,
 } from "#lyn/request-log";
 import type { AnyRoute, RouteHandlerBodyResponse, SetDefinition } from "#lyn/types";
+import { formatAllowHeader, IMPLICIT_METHOD } from "#lyn/http-method";
 import { readJsonBody } from "#lyn/body";
 import { LynConfigError } from "#lyn/config-error";
 import { parseParams } from "#lyn/params";
@@ -33,6 +34,24 @@ import type { ZodSafeParseResult } from "zod";
                            | (on error)                                 |
                            -> handleError ------------------------------
  */
+
+const CONTENT_TYPE_HEADER = "content-type";
+
+/**
+ * HEAD answers keep the GET headers, 204 answers lose their Content-Type; neither has a body.
+ * `Bun.serve` drops those bodies itself, `handle()` does not.
+ */
+export const withoutForbiddenBody = (request: Request, response: Response): Response => {
+  const isNoContent = response.status === HTTP_STATUS.NO_CONTENT;
+  if (request.method !== IMPLICIT_METHOD.HEAD && !isNoContent) return response;
+  if (response.body === null && !(isNoContent && response.headers.has(CONTENT_TYPE_HEADER)))
+    return response;
+
+  void response.body?.cancel();
+  const headers = new Headers(response.headers);
+  if (isNoContent) headers.delete(CONTENT_TYPE_HEADER);
+  return new Response(null, { status: response.status, statusText: response.statusText, headers });
+};
 
 export type RouteGuards = { authenticate: Authenticate; authorize?: Authorize };
 
@@ -79,12 +98,12 @@ export const handleRouteMatch = ({
         requestTimeoutMs,
       });
     case "method_not_allowed":
-      if (request.method === "OPTIONS") {
+      if (request.method === IMPLICIT_METHOD.OPTIONS) {
         return new Response(null, {
           status: HTTP_STATUS.NO_CONTENT,
           headers: {
             ...requestHeaders(requestId, securityHeaders),
-            Allow: [...match.allowedMethods, "OPTIONS"].join(", "),
+            Allow: formatAllowHeader(match.allowedMethods),
           },
         });
       }

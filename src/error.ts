@@ -1,5 +1,5 @@
+import { formatAllowHeader, type RouterMethod } from "#lyn/http-method";
 import { HTTP_STATUS, isErrorStatus } from "#lyn/http-status";
-import type { LynSupportedMethods } from "#lyn/types";
 import type { ZodError } from "zod";
 
 export class LynError extends Error {
@@ -136,14 +136,14 @@ export class MethodNotAllowedError extends LynError {
   constructor(
     method: string,
     pathname: string,
-    allowedMethods: LynSupportedMethods[]
+    allowedMethods: readonly RouterMethod[]
   ) {
     super(
       "METHOD_NOT_ALLOWED",
       HTTP_STATUS.METHOD_NOT_ALLOWED,
       `Method ${method} not allowed on ${pathname}`
     );
-    this.headers.set("Allow", allowedMethods.join(", "));
+    this.headers.set("Allow", formatAllowHeader(allowedMethods));
   }
 }
 

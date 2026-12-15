@@ -47,11 +47,11 @@ const CASES: [string, Expectation][] = [
   ],
   [
     "a known path with another method answers 405 with Allow",
-    { method: "PATCH", path: "/items", status: 405, contentType: JSON_TYPE, allow: "GET, POST", code: "METHOD_NOT_ALLOWED" },
+    { method: "PATCH", path: "/items", status: 405, contentType: JSON_TYPE, allow: "GET, HEAD, POST, OPTIONS", code: "METHOD_NOT_ALLOWED" },
   ],
   [
     "OPTIONS answers 204 with Allow and no body",
-    { method: "OPTIONS", path: "/items", status: 204, contentType: null, allow: "GET, POST, OPTIONS", emptyBody: true },
+    { method: "OPTIONS", path: "/items", status: 204, contentType: null, allow: "GET, HEAD, POST, OPTIONS", emptyBody: true },
   ],
   [
     "a validation error answers 400 in JSON",
@@ -90,7 +90,7 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     );
   });
 
-  it.failing("[USAGE/AC-3] LYN-22: HEAD on a GET route answers like GET without a body", async () => {
+  it("[USAGE/AC-3] LYN-22: HEAD on a GET route answers like GET without a body", async () => {
     const response = await send("HEAD", "/items");
 
     expect(response.status).toBe(200);
@@ -98,15 +98,14 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     expect(await response.text()).toBe("");
   });
 
-  it.failing("[USAGE/AC-3] LYN-22: lists HEAD in Allow next to GET", async () => {
+  it("[USAGE/AC-3] LYN-22: lists HEAD in Allow next to GET", async () => {
     const response = await send("OPTIONS", "/items");
 
     expect(response.headers.get("allow")).toContain("HEAD");
   });
 
-  it.failing("[USAGE/AC-3] LYN-22: registers PATCH routes with app.patch", async () => {
+  it("[USAGE/AC-3] LYN-22: registers PATCH routes with app.patch", async () => {
     const patchApp = new Lyn(TEST_LYN_CONFIG);
-    // @ts-expect-error LYN-22: there is no PATCH builder yet
     patchApp.patch("/items/:id", () => ({ patched: true }));
 
     const response = await createTestClient(patchApp).send("PATCH", "/items/1");
@@ -114,7 +113,7 @@ describe("[USAGE/AC-2] HTTP conformance", () => {
     expect(response.status).toBe(200);
   });
 
-  it.failing("[USAGE/AC-3] LYN-24: a 204 drops the body a DELETE handler returned", async () => {
+  it("[USAGE/AC-3] LYN-22: a 204 drops the body a DELETE handler returned", async () => {
     const response = await send("DELETE", "/legacy/1");
 
     expect(await response.text()).toBe("");

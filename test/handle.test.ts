@@ -49,6 +49,7 @@ describe("handle", () => {
       .get("/", () => "GET")
       .post("/", () => "POST")
       .put("/", () => "PUT")
+      .patch("/", () => "PATCH")
       .delete("/", ({ set }) => {
         set.status = 200;
         return "DELETE";
@@ -56,12 +57,18 @@ describe("handle", () => {
     const client = createTestClient(app);
 
     const bodies = await Promise.all(
-      [client.get("/"), client.post("/"), client.put("/"), client.delete("/")].map(
+      [
+        client.get("/"),
+        client.post("/"),
+        client.put("/"),
+        client.send("PATCH", "/"),
+        client.delete("/"),
+      ].map(
         async (response) => (await response).text()
       )
     );
 
-    expect(bodies).toEqual(["GET", "POST", "PUT", "DELETE"]);
+    expect(bodies).toEqual(["GET", "POST", "PUT", "PATCH", "DELETE"]);
   });
 
   it("passes route params to the handler", async () => {
@@ -97,7 +104,7 @@ describe("handle", () => {
     const response = await createTestClient(app).delete("/users");
 
     expect(response.status).toBe(405);
-    expect(response.headers.get("allow")).toBe("GET, POST");
+    expect(response.headers.get("allow")).toBe("GET, HEAD, POST, OPTIONS");
     expect(await response.json()).toEqual({
       code: "METHOD_NOT_ALLOWED",
       message: "Method DELETE not allowed on /users",
@@ -114,7 +121,7 @@ describe("handle", () => {
     );
 
     expect(response.status).toBe(204);
-    expect(response.headers.get("allow")).toBe("GET, PUT, OPTIONS");
+    expect(response.headers.get("allow")).toBe("GET, HEAD, PUT, OPTIONS");
   });
 
   it("allows several apps in the same process", () => {

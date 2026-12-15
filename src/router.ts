@@ -1,5 +1,6 @@
 import { LynConfigError } from "#lyn/config-error";
-import type { LynSupportedMethods, Route, RoutePath } from "#lyn/types";
+import type { RouterMethod } from "#lyn/http-method";
+import type { Route, RoutePath } from "#lyn/types";
 
 type RouteParams = Record<string, string>;
 
@@ -12,12 +13,12 @@ type RouteNode = {
   staticChildren: Map<string, RouteNode>;
   paramChild: RouteNode | null;
   wildcardChild: RouteNode | null;
-  routesByMethod: Map<LynSupportedMethods, RegisteredRoute>;
+  routesByMethod: Map<RouterMethod, RegisteredRoute>;
 };
 
 export type RouteMatch =
   | { status: "found"; route: Route<any, any, any>; params: RouteParams }
-  | { status: "method_not_allowed"; allowedMethods: LynSupportedMethods[] }
+  | { status: "method_not_allowed"; allowedMethods: RouterMethod[] }
   | { status: "not_found" };
 
 const createNode = (): RouteNode => ({
@@ -103,7 +104,7 @@ export const createRouter = () => {
   const root = createNode();
   const staticNodes = new Map<string, RouteNode>();
 
-  const add = (route: Route<any, any, any>) => {
+  const add = (route: Route<any, any, any>, method: RouterMethod = route.method) => {
     assertValidPath(route.path);
 
     let node = root;
@@ -124,12 +125,10 @@ export const createRouter = () => {
 
     assertParamsSchemaMatchesPath(route, paramNames);
 
-    if (node.routesByMethod.has(route.method))
-      throw new LynConfigError(
-        `Route ${route.method} ${route.path} is already registered`
-      );
+    if (node.routesByMethod.has(method))
+      throw new LynConfigError(`Route ${method} ${route.path} is already registered`);
 
-    node.routesByMethod.set(route.method, { route, paramNames });
+    node.routesByMethod.set(method, { route, paramNames });
     if (paramNames.length === 0 && !route.path.includes("*"))
       staticNodes.set(route.path, node);
   };
@@ -141,7 +140,7 @@ export const createRouter = () => {
       findNode(root, splitPath(pathname), 0, paramValues);
     if (!node) return { status: "not_found" };
 
-    const registered = node.routesByMethod.get(method as LynSupportedMethods);
+    const registered = node.routesByMethod.get(method as RouterMethod);
     if (!registered)
       return {
         status: "method_not_allowed",

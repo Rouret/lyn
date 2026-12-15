@@ -126,6 +126,7 @@ src/
   logger.ts    one pino root `logger` (exported) + `internalLogger` child (msgPrefix "[Lyn] ");
                options from env: JSON in production, pino-pretty otherwise, LOG_LEVEL, silent in lyn-test
   http-status.ts  HTTP_STATUS (named status codes), isClientError, isServerError
+  http-method.ts  LYN_SUPPORTED_METHODS, IMPLICIT_METHOD (HEAD, OPTIONS), RouterMethod, UNSAFE_METHODS (CSRF), formatAllowHeader
   utils.ts     getDefaultStatusFromMethod
 test/          bun:test suites + constantsTest.ts (TEST_LYN_CONFIG) + fixtures/ (Drizzle schema, SQL, auth.ts + generated auth-schema.ts)
 testing/       local.ts (dev sandbox) and utilsTest.ts (createTestClient, built on app.handle)
@@ -149,8 +150,12 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 
 ### Route registration (`src/index.ts`)
 
-- `get/post/put/delete(path, handler, validation?)` add a `Route` to the
-  router and return `this`. `get` has no body generic.
+- `get/post/put/patch/delete(path, handler, validation?)` add a `Route` to the
+  router and return `this`. They are readonly instance fields typed
+  `RouteMethod` (`BodilessRouteMethod` for `get`, which has no body generic),
+  all calling the private `register(method, route)`: not prototype methods,
+  so a subclass cannot override them. A user GET route is also added to the
+  router under `HEAD`; feature routes are not, so HEAD on them is a 405.
 - `handle(request, { ip? })` is the single entry point (`dispatch(request, { ip })`;
   `listen()` calls `dispatch` with a lazy `ip` getter that runs the
   `server.clientIp` resolver, so `server.requestIP` only runs when something
@@ -215,6 +220,9 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 - A route without params or wildcard is also stored by its exact path; `match`
   looks the pathname up there first and only walks the trie on a miss (an
   exact static path always wins the walk anyway).
+- `add(route, method = route.method)`: `Lyn.addRoute` registers each user
+  GET route a second time under `HEAD` (no `head` builder, so OpenAPI never
+  lists it); `allowedMethods` keeps insertion order, so HEAD follows GET.
 - Returns `found` (route + params) | `method_not_allowed` (allowedMethods) | `not_found`.
 
 ### Request lifecycle (`src/request.ts`)
@@ -223,6 +231,7 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
 handleRouteMatch(request, pathname, match)
   ├─ not_found          → 404 NOT_FOUND
   ├─ method_not_allowed → OPTIONS ? 204 + Allow : 405 METHOD_NOT_ALLOWED + Allow
+  │                        (formatAllowHeader: the node's methods, OPTIONS last)
   └─ found              → handleRequestLifecycle(request, route, params)
 
 handleRequestLifecycle
@@ -254,7 +263,11 @@ handleRequestLifecycle
 handleError → Response.json({ code, message, cause }, { status, headers: error.headers })
 ```
 
-Default statuses: GET 200, POST 201, PUT 200, DELETE 204. Handlers override
+Default statuses: GET 200, POST 201, PUT 200, PATCH 200, DELETE 204.
+`finishResponse` passes every answer through `withoutForbiddenBody` after
+the features' `onResponse`: a HEAD answer loses its body (status and
+headers kept), a 204 its body and `Content-Type`, and the original body is
+cancelled. `Bun.serve` drops those bodies itself, `handle()` does not. Handlers override
 via `set.status`; `set.headers` is kept. `Content-Type` is only defaulted
 when the handler did not set it.
 
@@ -350,7 +363,7 @@ Users only see `new Lyn({ … })` options.
 - The auth routes strip any incoming `x-lyn-client-ip` and set the
   resolved IP. `authenticate` calls `getSession({ returnHeaders: true })`,
   forwards its `Set-Cookie` (also on 401), and refuses cookie-authenticated
-  POST/PUT/DELETE from an untrusted origin (403 `CSRF`, or no session with
+  `UNSAFE_METHODS` (every supported method but GET, from `src/http-method.ts`) from an untrusted origin (403 `CSRF`, or no session with
   `"optional"`). Requests on the auth prefix are logged as `basePath/*`.
 - `defineAuth` also declares `env` (OAuth credentials, `<PROVIDER>_CLIENT_ID`
   / `_CLIENT_SECRET` unless given), parsed with the rest; `BETTER_AUTH_SECRETS`
@@ -555,7 +568,7 @@ Treat these as current behaviour. Fix them only when asked, and update
 - `ValidationError` does `JSON.parse(zodError.message)` and drops each
   issue's `pattern`; relies on Zod 4's message format. A message that is
   not JSON becomes an empty `cause`.
-- `DELETE` defaults to 204, so a returned body is dropped by the runtime.
+- `DELETE` defaults to 204, so a returned body is dropped.
 - An app with a database can't `listen()` again after `stop()` (the pool is
   closed); tests and scripts create a new app instead.
 - Only routes declaring `auth` get the Origin (CSRF) check; a handler
@@ -574,9 +587,11 @@ Treat these as current behaviour. Fix them only when asked, and update
 - An invalid option or route declaration throws `LynConfigError`
   (`src/config-error.ts`), never a plain `Error`; runtime-state errors
   (listen twice, `url` before `listen()`) stay plain `Error`s.
-- New HTTP method: add it to `LYN_SUPPORTED_METHODS` in `src/types.ts`, a
-  default status in `src/utils.ts`, a builder method in `src/index.ts`, and
-  extend `test/handle.test.ts` + `test/utils.test.ts`.
+- New HTTP method: add it to `LYN_SUPPORTED_METHODS` in `src/http-method.ts`
+  (it is then CSRF-checked unless listed in `SAFE_METHODS`), a
+  default status in `src/utils.ts`, a builder in `src/index.ts` (a field
+  typed `RouteMethod`, or `BodilessRouteMethod` without a body, calling
+  `register`), and extend `test/handle.test.ts` + `test/utils.test.ts`.
 - No magic numbers or codes in `src/`: name them. A constant shared by
   several modules lives in a module named after its domain
   (`src/http-status.ts` → `HTTP_STATUS`, `src/cli/exit-code.ts`), never a

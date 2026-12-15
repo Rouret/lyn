@@ -1,5 +1,6 @@
 import { LynConfigError } from "#lyn/config-error";
 import type { FeatureDefinition } from "#lyn/features/feature";
+import { IMPLICIT_METHOD } from "#lyn/http-method";
 import { HTTP_STATUS } from "#lyn/http-status";
 
 export type CorsConfig = {
@@ -59,7 +60,7 @@ const isOriginAllowed = (config: CorsConfig, origin: string): boolean => {
 };
 
 export const isPreflightRequest = (request: Request) =>
-  request.method === "OPTIONS" && request.headers.has("Access-Control-Request-Method");
+  request.method === IMPLICIT_METHOD.OPTIONS && request.headers.has("Access-Control-Request-Method");
 
 const isPreflight = (request: Request, response: Response) =>
   isPreflightRequest(request) && response.status === HTTP_STATUS.NO_CONTENT;
