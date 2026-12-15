@@ -3,7 +3,7 @@ id: ROUTE-PARAMS
 from: []
 paths: [src/types.ts, src/index.ts, src/request.ts]
 verify: NODE_ENV=lyn-test bun test test/route-params.test.ts test/usage test/types.test.ts
-verified_sha: pending
+verified_sha: 39ec587
 ---
 # Path params typed from the route path
 
