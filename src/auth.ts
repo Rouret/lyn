@@ -67,6 +67,9 @@ export type OrganizationConfig = Omit<OrganizationOptions, "sendInvitationEmail"
   invitationURL?: string;
 };
 
+/** Only the header is configurable: key hashing and the session guarded routes rely on stay pinned. */
+export type ApiKeyConfig = ApiKeyOptions & Pick<ApiKeyConfigurationOptions, "apiKeyHeaders">;
+
 export type AuthConfig = {
   /** Shown in emails and authenticator apps. @default "Lyn app" */
   appName?: string;
@@ -115,8 +118,11 @@ export type AuthConfig = {
   organization?: true | OrganizationConfig;
   /** Roles, bans and impersonation. Enables the `{ role }` guard. */
   admin?: true | AdminOptions;
-  /** API keys, accepted in the `x-api-key` header by guarded routes. */
-  apiKey?: true | ApiKeyOptions;
+  /**
+   * API keys, accepted by guarded routes in the `x-api-key` header, or in
+   * `apiKeyHeaders` (one name or several).
+   */
+  apiKey?: true | ApiKeyConfig;
   /** WebAuthn passkeys, for the host of BETTER_AUTH_URL. */
   passkey?: true;
   /** A JWKS endpoint and JWTs for other services. */
@@ -306,11 +312,8 @@ const emailAndPasswordSettings = (config: AuthConfig) => settingsOf(config.email
 const apiKeySettings = (config: AuthConfig): ApiKeyConfigurationOptions | undefined =>
   config.apiKey && { enableSessionForAPIKeys: true, ...settingsOf(config.apiKey) };
 
-const apiKeyHeadersOf = (config: AuthConfig): string[] => {
-  const settings = apiKeySettings(config);
-  if (!settings || settings.customAPIKeyGetter || settings.enableSessionForAPIKeys === false) return [];
-  return [settings.apiKeyHeaders ?? DEFAULT_API_KEY_HEADER].flat();
-};
+const apiKeyHeadersOf = (config: AuthConfig): string[] =>
+  config.apiKey ? [settingsOf(config.apiKey)?.apiKeyHeaders ?? DEFAULT_API_KEY_HEADER].flat() : [];
 
 const requestOf = (context?: { request?: Request }) => context?.request;
 
