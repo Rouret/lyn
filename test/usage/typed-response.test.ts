@@ -51,7 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)("typed response on a real database", () => {
     const listed = await client.get("/accounts");
 
     expect(created.status).toBe(201);
-    const account = await created.json();
+    const account = (await created.json()) as Record<string, unknown>;
     expect(Object.keys(account).sort()).toEqual(["email", "id"]);
     expect(await listed.json()).toEqual([account]);
     expect(JSON.stringify(account)).not.toContain("argon2-stored-hash");

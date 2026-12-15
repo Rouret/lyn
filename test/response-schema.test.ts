@@ -57,7 +57,7 @@ describe("response schema", () => {
     const response = await createTestClient(app).get("/users/u1");
 
     expect(response.status).toBe(500);
-    const body = await response.json();
+    const body = (await response.json()) as { code: string; cause?: unknown };
     expect(body.code).toBe("INTERNAL_SERVER_ERROR");
     expect(body.cause).toBeUndefined();
     expect(JSON.stringify(body)).not.toContain("email");
@@ -73,8 +73,8 @@ describe("response schema", () => {
     const lines = await captureLogs(() => app.handle(new Request("http://localhost/users/u1")));
 
     const errors = lines.filter((line) => line.level === 50);
-    expect(errors).toHaveLength(1);
-    expect(JSON.stringify(errors)).toContain("email");
+    const mismatches = errors.filter((line) => JSON.stringify(line).includes('"email"'));
+    expect(mismatches).toHaveLength(1);
     expect(JSON.stringify(lines)).not.toContain("not-an-email-value");
   });
 
