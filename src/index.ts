@@ -57,6 +57,7 @@ import { forgetOnShutdownSignal, stopOnShutdownSignal } from "#lyn/shutdown";
 import type {
   AnyRoute,
   LynConfig,
+  LynSupportedMethods,
   ParamsSchema,
   PotentialAnySchema,
   QuerySchema,
@@ -102,6 +103,29 @@ const isDefined = <T>(value: T | undefined): value is T => value !== undefined;
 type AppContext<TSchema, TAuth, TGuard> = DatabaseContext<TSchema> &
   AuthContext<TAuth> &
   GuardContext<TAuth, TGuard>;
+
+type RouteMethod<TSelf, TSchema, TAuth> = <
+  const TPath extends string,
+  TBodySchema extends PotentialAnySchema = undefined,
+  TParamsSchema extends ParamsSchema = undefined,
+  TQuerySchema extends QuerySchema = undefined,
+  const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
+>(
+  path: TPath,
+  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath>,
+  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
+) => TSelf;
+
+type BodilessRouteMethod<TSelf, TSchema, TAuth> = <
+  const TPath extends string,
+  TParamsSchema extends ParamsSchema = undefined,
+  TQuerySchema extends QuerySchema = undefined,
+  const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema, TPath>> = undefined
+>(
+  path: TPath,
+  handler: RouteHandler<undefined, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath>,
+  validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath>
+) => TSelf;
 
 type AuthNeedsDatabase<TAuth> = [TAuth] extends [undefined] ? {} : { database: object };
 
@@ -199,86 +223,20 @@ class Lyn<
     return this.appContext.auth as AuthOf<TAuth>;
   }
 
-  get<
-    const TPath extends string,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      undefined,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "GET" });
-    return this;
-  }
+  readonly get: BodilessRouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("GET", { path, handler, validation });
 
-  post<
-    const TPath extends string,
-    TBodySchema extends PotentialAnySchema = undefined,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      TBodySchema,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "POST" });
-    return this;
-  }
+  readonly post: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("POST", { path, handler, validation });
 
-  delete<
-    const TPath extends string,
-    TBodySchema extends PotentialAnySchema = undefined,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      TBodySchema,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "DELETE" });
-    return this;
-  }
+  readonly put: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("PUT", { path, handler, validation });
 
-  put<
-    const TPath extends string,
-    TBodySchema extends PotentialAnySchema = undefined,
-    TParamsSchema extends ParamsSchema = undefined,
-    TQuerySchema extends QuerySchema = undefined,
-    const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
-  >(
-    path: TPath,
-    handler: RouteHandler<
-      TBodySchema,
-      TParamsSchema,
-      TQuerySchema,
-      AppContext<TSchema, TAuth, TGuard>,
-      TPath
-    >,
-    validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
-  ) {
-    this.addRoute({ path, handler, validation, method: "PUT" });
+  readonly delete: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+    this.register("DELETE", { path, handler, validation });
+
+  private register(method: LynSupportedMethods, route: Omit<AnyRoute, "method">): this {
+    this.addRoute({ ...route, method });
     return this;
   }
 
