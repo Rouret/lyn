@@ -62,16 +62,13 @@ client:
 
 ## Sending your own errors
 
-To answer with your own status and code, throw an error that has
-`isLynError: true`, a `code` and a `status`:
+To answer with your own status and code, throw a `LynError`. Its
+arguments are the `code`, the `status` and the `message`:
 
 ```ts
-const notFound = (message: string) =>
-  Object.assign(new Error(message), {
-    isLynError: true,
-    code: "NOT_FOUND",
-    status: 404,
-  });
+import { LynError } from "@rouret/lyn";
+
+const notFound = (message: string) => new LynError("NOT_FOUND", 404, message);
 
 .get(
   "/users/:id",
@@ -88,14 +85,22 @@ const notFound = (message: string) =>
 { "code": "NOT_FOUND", "message": "User not found" }
 ```
 
+An optional fourth argument is sent as the body's `cause`, and headers
+set on `error.headers` are added to the response:
+
+```ts
+const error = new LynError("BUSY", 503, "Try again later", { retryIn: 5 });
+error.headers.set("Retry-After", "5");
+throw error;
+```
+
+```json
+{ "code": "BUSY", "message": "Try again later", "cause": { "retryIn": 5 } }
+```
+
 `code` must be a string and `status` an integer from `400` to `599`.
 Otherwise the error is treated as unexpected: the client gets a generic
 `500` and the error is logged.
 
 Keep messages for humans: no SQL, paths or other users' data. See
 [Keep errors boring](../guides/best-practices.md#keep-errors-boring).
-
-::: info Not supported yet
-- An exported `LynError` class to extend. Until then, use the
-  `isLynError` object above.
-:::

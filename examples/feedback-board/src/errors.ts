@@ -1,7 +1,3 @@
-// TODO(lyn) no-public-lyn-error: Lyn doesn't export LynError, so business errors are duck-typed.
-export const httpError = (status: number, code: string, message: string) =>
-  Object.assign(new Error(message), { isLynError: true, status, code });
-
 const postgresErrorCode = (error: unknown): string | undefined => {
   const cause = error instanceof Error ? error.cause : undefined;
   return (cause as { errno?: string } | undefined)?.errno;

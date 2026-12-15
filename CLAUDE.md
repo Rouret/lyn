@@ -77,7 +77,7 @@ Requires Bun `>= 1.3.6` (`engines` in `package.json`).
 
 ```
 src/
-  index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, LynEnvError, LynConfigError, LynDatabaseError, LynAuthError
+  index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, LynError, LynEnvError, LynConfigError, LynDatabaseError, LynAuthError
   auth.ts      public `@rouret/lyn/auth` entry, the ONLY module importing better-auth at run time: defineAuth (compiles
                Lyn's config into BetterAuthOptions with the pinned defaults, schema check, email queue, audit plugin),
                sign-in methods and plugins with Lyn defaults (social, magicLink, emailOtp, bearer, twoFactor, organization,
@@ -575,9 +575,10 @@ includes the built-in `nodeEnv` key.
 Treat these as current behaviour. Fix them only when asked, and update
 `docs/` and this file when you do.
 
-- `LynError` is not exported from `src/index.ts`; any thrown object with
-  `isLynError: true`, a string `code` and an integer `status` in 400–599
-  is treated as one (duck-typed); anything else becomes a 500.
+- `LynError` is exported from `src/index.ts`, but errors are still
+  recognised by duck typing: any thrown object with `isLynError: true`, a
+  string `code` and an integer `status` in 400–599 is treated as one;
+  anything else becomes a 500.
 - `ValidationError` does `JSON.parse(zodError.message)` and drops each
   issue's `pattern`; relies on Zod 4's message format. A message that is
   not JSON becomes an empty `cause`.

@@ -129,11 +129,10 @@ See [Never return a database row](../guides/best-practices.md#never-return-a-dat
 
 ```ts
 // src/errors.ts
-const httpError = (status: number, code: string, message: string) =>
-  Object.assign(new Error(message), { isLynError: true, status, code });
+import { LynError } from "@rouret/lyn";
 
-export const notFound = (message: string) => httpError(404, "NOT_FOUND", message);
-export const forbidden = (message: string) => httpError(403, "FORBIDDEN", message);
+export const notFound = (message: string) => new LynError("NOT_FOUND", 404, message);
+export const forbidden = (message: string) => new LynError("FORBIDDEN", 403, message);
 ```
 
 See [Sending your own errors](../essentials/errors.md#sending-your-own-errors).

@@ -44,7 +44,7 @@ import {
   type RouteGuards,
   type SecurityHeaders,
 } from "#lyn/request";
-import { InternalServerError, isLynError } from "#lyn/error";
+import { InternalServerError, isLynError, LynError } from "#lyn/error";
 import {
   errorForLog,
   createRequestLogger,
@@ -484,4 +484,4 @@ class Lyn<
   }
 }
 
-export { logger, Lyn, LynAuthError, LynConfigError, LynDatabaseError, LynEnvError, z };
+export { logger, Lyn, LynAuthError, LynConfigError, LynDatabaseError, LynEnvError, LynError, z };
