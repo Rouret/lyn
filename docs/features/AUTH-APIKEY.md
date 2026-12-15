@@ -28,4 +28,6 @@ Evidence: a request with the key in the custom header acts as its owner, the def
 Recipe: CLAUDE.md, section "Auth".
 
 ## Pitfalls
+- The pins hold at run time, not only in the types: an object passed through a variable with `disableKeyHashing` or `enableSessionForAPIKeys: false` still stores hashed keys and opens a session (test "keeps keys hashed and sessions on when unsafe options get past the types").
+- `apiKeyHeaders` must be a non-empty string or a non-empty list of non-empty strings, else `LynAuthError` (test "refuses apiKeyHeaders").
 - Browsers must be allowed to send the custom header: add it to `cors.allowedHeaders` (not automatic).

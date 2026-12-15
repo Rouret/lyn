@@ -1,5 +1,5 @@
 import { defineAuth, type AuthConfig, type AuthEmail } from "#lyn/auth";
-import { Lyn } from "#lyn/index";
+import { Lyn, LynAuthError } from "#lyn/index";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { SQL } from "bun";
 import {
@@ -76,6 +76,24 @@ describe.skipIf(!TEST_DATABASE_URL)("[AUTH-APIKEY] configurable API key header (
     expect(withDefaultHeader.status).toBe(401);
   });
 
+  it("[AUTH-APIKEY] keeps keys hashed and sessions on when unsafe options get past the types", async () => {
+    const unsafe = {
+      apiKeyHeaders: CUSTOM_HEADER,
+      disableKeyHashing: true,
+      enableSessionForAPIKeys: false,
+    };
+    const { app, emails } = createApp(unsafe);
+    const userId = await signedInUserId(app, emails);
+    const { key } = await app.auth.api.createApiKey({ body: { userId } });
+
+    const stored = await sql`select key from apikey where reference_id = ${userId}`;
+    const me = await authRequest(app, "/me", { headers: { [CUSTOM_HEADER]: key } });
+
+    expect(stored).toHaveLength(1);
+    expect(stored[0].key).not.toBe(key);
+    expect(me.status).toBe(200);
+  });
+
   it("[AUTH-APIKEY/AC-2] accepts the key in any of several configured headers", async () => {
     const { app, emails } = createApp({ apiKeyHeaders: ["x-a", "x-b"] });
     const userId = await signedInUserId(app, emails);
@@ -103,6 +121,11 @@ describe("[AUTH-APIKEY] OpenAPI and types", () => {
 
     expect(response.status).toBe(200);
     expect(apiKeySchemes).toEqual([{ type: "apiKey", in: "header", name: CUSTOM_HEADER }]);
+  });
+
+  it.each([[""], [[]], [["x-a", ""]]])("[AUTH-APIKEY] refuses apiKeyHeaders %p", (apiKeyHeaders) => {
+    const invalid = { apiKeyHeaders } as { apiKeyHeaders: string | string[] };
+    expect(() => defineAuth({ emailAndPassword: true, apiKey: invalid })).toThrow(LynAuthError);
   });
 
   it("[AUTH-APIKEY/AC-4] types the header option and refuses weakening options", () => {
