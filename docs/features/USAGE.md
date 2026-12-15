@@ -19,14 +19,13 @@ Test suites only: `test/usage/` and `test/types.test.ts`. No public API.
 - AC-2 An HTTP conformance table runs on a typical app: GET, POST, PUT, DELETE statuses, 404, 405 with `Allow`, OPTIONS 204 with `Allow`, 204 without a body, `Content-Type` of success and error bodies, HEAD.
 - AC-3 Every gap found by the 2026-12-15 audit is a `test.failing` case named after its fix ticket (LYN-19, LYN-20, LYN-21, LYN-22, LYN-24), so the fix ticket turns it into a plain test.
 - AC-4 `test/types.test.ts` has a positive matrix: `z.enum`, `z.uuid()`, `.default()`, `z.array` and string formats in body (accepted), and the same in query and params marked as known gaps (LYN-19).
-- AC-5 The Testing section of CLAUDE.md and CONTRIBUTING.md state that every new or changed public API adds its usage scenario, and that a `TODO(lyn)` in the example has its `test.failing` case.
 
 ## Steering
 1. `NODE_ENV=lyn-test bun test test/usage` with Postgres for the SaaS profile (verified)
 Proof: the suites pass, with the known gaps reported as failing tests that fail.
 
 ## Integration
-Recipe: CLAUDE.md, section "Testing".
+Recipe: CLAUDE.md, section "Testing": every new or changed public API adds its usage scenario, and a `TODO(lyn)` in the example has its `test.failing` case. Test levels: CONTRIBUTING.md.
 
 ## Pitfalls
 - A `test.failing` that starts passing fails the run: the fix ticket must turn it into `test`.
