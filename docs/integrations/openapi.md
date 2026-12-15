@@ -74,9 +74,34 @@ the API key headers, never a secret or a token.
 | --- | --- |
 | `info.title`, `info.version` | Name and version of your API, shown by documentation tools |
 | `path` | Where the document is served, default `/openapi.json` |
+| `ui` | Where a documentation page is served, off by default (see below) |
 
 ```ts
 new Lyn({ openapi: { path: "/docs/spec.json", info: { title: "Shop", version: "1.0.0" } } });
 ```
 
 The path is reserved: declaring a route on it throws at startup.
+
+## Documentation page
+
+Set `ui` to serve a page that renders the document with
+[Scalar](https://scalar.com), so you can browse and try your API:
+
+```ts
+new Lyn({ openapi: { info: { title: "Shop", version: "1.0.0" }, ui: "/docs" } });
+```
+
+`GET /docs` now answers an HTML page reading `/openapi.json` (or your
+`path`). Without `ui`, no page exists. Like the document path, the page
+path is reserved, and it must differ from `path`, or Lyn throws at startup.
+
+- The page is served whatever `NODE_ENV` is, production included. If your
+  documentation should stay private, put it behind your own access rules,
+  for example a reverse proxy, or leave `ui` unset in production.
+- Scalar is loaded from the jsDelivr CDN at a pinned version, with a
+  [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity)
+  hash: the browser refuses the script if the CDN serves anything else.
+  The page only works when the browser can reach `cdn.jsdelivr.net`.
+- The page has its own `Content-Security-Policy`: scripts only from that
+  CDN file and the page's one inline script, requests only to your API.
+  Every other route keeps Lyn's default policy.

@@ -106,7 +106,8 @@ src/
                  true / "optional"), APIError mapping, logPath, pinned-options check,
                  the auth types (LynAuthDefinition, AuthOf, AuthContext, GuardOf, GuardContext)
     cors.ts      CorsConfig, corsFeature (onResponse: actual + preflight headers)
-    openapi.ts   OpenApiConfig, openapiFeature (GET path → OpenAPI 3.1 document of the user routes collected by onRoute, LynError responses, auth security schemes)
+    openapi.ts   OpenApiConfig, openapiFeature (GET path → OpenAPI 3.1 document of the user routes collected by onRoute, LynError responses, auth security schemes;
+                 ui → GET ui: Scalar page from jsDelivr, pinned + SRI, its own CSP with the inline script's sha256)
     rate-limit.ts  RateLimitConfig, rateLimitFeature (onRequest: fixed window per key, in memory, 429 + Retry-After)
     database.ts  DatabaseConfig, databaseFeature (DATABASE_URL env, Bun SQL, snake_case, ping / close, Postgres SQLSTATE → 409/400), DatabaseContext, DatabaseOf
   router.ts    Segment trie: path validation, matching, params extraction; isUnderPrefix (segment-wise prefix test, used for
@@ -414,6 +415,10 @@ only exposes `schema` and `apiKeyHeaders`, so hashing and
 `enableSessionForAPIKeys: true` stay pinned. Guarded routes list every
 scheme in `security` (OR), `"optional"` adds `{}`. Only type imports
 from `features/auth`: no better-auth at run time.
+`openapi.ui` adds a reserved `GET <ui>` route (refused when equal to
+`path`) answering an HTML page built once in `create`: Scalar from
+jsDelivr at a pinned version with SRI, and a CSP whose `script-src` holds
+only that URL and the sha256 of the single inline script.
 
 ### Rate limit (`src/features/rate-limit.ts`)
 
