@@ -119,3 +119,34 @@ it("[CORS/AC-5] the example builds cors from its typed env", async () => {
   expect(app).not.toContain("Bun.env.ALLOWED_ORIGINS");
   expect(app).not.toContain("LYN-26");
 });
+
+describe("[CORS] cors function with auth", () => {
+  const createAuthApp = (cors: () => { origin: "*" | string[]; credentials?: boolean; allowedHeaders?: string[] }) =>
+    new Lyn({
+      ...TEST_LYN_CONFIG,
+      env: envConfig,
+      cors,
+      database: { schema: authSchema, url: UNREACHABLE_DATABASE_URL },
+      auth: defineAuth({ emailAndPassword: true }),
+    });
+
+  it("[CORS] calls the function once when auth also reads it", () => {
+    let calls = 0;
+    withEnv({ ...AUTH_ENV, [ORIGINS_NAME]: ALLOWED }, () =>
+      createAuthApp(() => {
+        calls += 1;
+        return { origin: [ALLOWED], credentials: true, allowedHeaders: ["content-type"] };
+      })
+    );
+
+    expect(calls).toBe(1);
+  });
+
+  it("[CORS] reports the cors error before the auth error", () => {
+    withEnv({ ...AUTH_ENV, [ORIGINS_NAME]: ALLOWED }, () => {
+      expect(() => createAuthApp(() => ({ origin: "*", credentials: true }))).toThrow(
+        'CORS origin "*" cannot be used with credentials: list the allowed origins instead'
+      );
+    });
+  });
+});
