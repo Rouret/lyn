@@ -249,6 +249,8 @@ handleRequestLifecycle
                                   the timer is armed only when the body is read or the handler returns a promise:
                                   a timer cannot interrupt synchronous code anyway. ctx.signal is a getter that
                                   builds AbortSignal.any([request.signal, timeout]) on first read)
+  └─ respond: with validation.response, a non-Response result goes through safeParse; success → its output is sent,
+     failure → one error log of the issues' { path, code } only (never input or message), then 500 INTERNAL_SERVER_ERROR
   └─ handleResponse: a Response → rebuilt (its headers may be immutable) with set.headers it lacks, Set-Cookie appended,
      X-Request-Id + nosniff; undefined → empty body, no Content-Type; string → text/plain; charset=utf-8; anything else → Response.json.
      Headers untouched → a plain init object (Content-Type, X-Request-Id, nosniff): no Headers object at all;
@@ -398,7 +400,8 @@ lists only user routes. The document is built on each request: paths
 `:id` → `{id}` and a trailing `*` → `{wildcard}`, path params (required, `{ type: "string" }` without a
 params schema), query params (required unless `.optional()` or `.default()`,
 detected with `unwrapField` from `coerce.ts`), `requestBody` from
-`z.toJSONSchema(body)`, the method's default status in `responses`, plus
+`z.toJSONSchema(body)`, the method's default status in `responses` (with `content` from
+`validation.response`, `io: "output"`), plus
 `LynError` errors (`components.schemas.LynError`): 400 when a
 body/params/query schema exists, 401 + 403 for `auth` guards other than
 `"optional"`, 404 for `{ permission, organization }`. `toJSONSchema` runs with `unrepresentable: "any"`, so a
@@ -462,6 +465,9 @@ schema, `ctx.params` is `PathParams<TPath>` (each `:name` → `string`, `{}`
 without any; `*` is not a param), and `Validation.params` is intersected with
 a `NoInfer` check that rejects schema keys missing from the path. A
 non-literal `string` path gives `Record<string, string>` and no check.
+`TResponseSchema` is inferred from `validation.response` (the handler is context-sensitive, so
+`z.input` in its return type is not an inference site): `HandlerResponse` is
+`z.input<T> | Response`, maybe in a promise, else `RouteHandlerBodyResponse`.
 
 `Lyn<TEnvConfig, TSchema>`: `TSchema` is inferred from
 `database.schema` (default `undefined`); route methods pass

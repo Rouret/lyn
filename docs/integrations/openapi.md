@@ -32,9 +32,11 @@ Every route you declare, with:
 - the JSON request body from `body`, as JSON Schema; a field with
   `.default()` is optional, since the client may leave it out;
 - the default success status of the method (`200` for GET, PUT and PATCH,
-  `201` for POST, `204` for DELETE).
+  `201` for POST, `204` for DELETE);
+- the JSON body of that success status from `response`, as JSON Schema of
+  what the client receives (after transforms).
 
-Response bodies are not described. `HEAD` is not listed: every GET route
+A route without `response` has no success body in the document. `HEAD` is not listed: every GET route
 answers it. The document route itself and the
 authentication routes are not listed.
 

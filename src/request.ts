@@ -134,8 +134,18 @@ const handleRequestLifecycle = (
   }: Omit<RequestDispatch, "request" | "pathname" | "match">
 ): Response | Promise<Response> => {
   const set = new ResponseSet(getDefaultStatusFromMethod(route.method));
-  const respond = (body: RouteHandlerBodyResponse) =>
+  const responseSchema = route.validation?.response;
+  const send = (body: RouteHandlerBodyResponse) =>
     handleResponse(body, ResponseSet.headersOf(set), set.status, requestId, securityHeaders);
+  const respond = (body: RouteHandlerBodyResponse) => {
+    if (!responseSchema || body instanceof Response) return send(body);
+    const result: ZodSafeParseResult<RouteHandlerBodyResponse> = responseSchema.safeParse(body);
+    if (result.success) return send(result.data);
+    // Issue messages and inputs can hold the response values: only their place is logged.
+    const issues = result.error.issues.map(({ path, code }) => ({ path, code }));
+    log.error({ issues }, "Handler response does not match its schema");
+    return handleError(new InternalServerError(), requestId, securityHeaders);
+  };
   const abort = createRequestAbort(request);
   const failWith = (error: unknown) =>
     handleLifecycleError(error, { log, mapError, requestId, securityHeaders });

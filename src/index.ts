@@ -110,22 +110,24 @@ type RouteMethod<TSelf, TSchema, TAuth> = <
   TBodySchema extends PotentialAnySchema = undefined,
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
-  const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined
+  const TGuard extends GuardOf<TAuth, ValidatedInput<TBodySchema, TParamsSchema, TQuerySchema, TPath>> = undefined,
+  TResponseSchema extends PotentialAnySchema = undefined
 >(
   path: TPath,
-  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath>,
-  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath>
+  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath, TResponseSchema>,
+  validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath, TResponseSchema>
 ) => TSelf;
 
 type BodilessRouteMethod<TSelf, TSchema, TAuth> = <
   const TPath extends string,
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
-  const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema, TPath>> = undefined
+  const TGuard extends GuardOf<TAuth, ValidatedInput<undefined, TParamsSchema, TQuerySchema, TPath>> = undefined,
+  TResponseSchema extends PotentialAnySchema = undefined
 >(
   path: TPath,
-  handler: RouteHandler<undefined, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath>,
-  validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath>
+  handler: RouteHandler<undefined, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath, TResponseSchema>,
+  validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath, TResponseSchema>
 ) => TSelf;
 
 type AuthNeedsDatabase<TAuth> = [TAuth] extends [undefined] ? {} : { database: object };

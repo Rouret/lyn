@@ -326,3 +326,18 @@ it("[HTTP-METHODS/AC-3] types patch like put and keeps get bodiless", () => {
   app.patch("/stock/:id", ({ db }) => db);
   expect(true).toBe(true);
 });
+
+it("[RESPONSE-SCHEMA/AC-1] types the handler's return value from the response schema", () => {
+  const user = z.object({ id: z.string(), name: z.string() });
+  const row = { id: "1", name: "Ada", passwordHash: "hash" };
+  new Lyn(TEST_LYN_CONFIG)
+    .get("/sync", () => row, { response: user })
+    .get("/async", async () => row, { response: user })
+    .get("/raw", () => new Response("raw"), { response: user })
+    .post("/body", ({ body }) => ({ id: "1", name: body.name }), { body: z.object({ name: z.string() }), response: user })
+    // @ts-expect-error name is missing from the returned value
+    .get("/missing", () => ({ id: "1" }), { response: user })
+    // @ts-expect-error id must be a string
+    .get("/async-wrong", async () => ({ id: 1, name: "Ada" }), { response: user })
+    .get("/free", () => ({ anything: true }));
+});
