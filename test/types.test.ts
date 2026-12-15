@@ -340,6 +340,7 @@ it("[RESPONSE-SCHEMA/AC-1] types the handler's return value from the response sc
     // @ts-expect-error id must be a string
     .get("/async-wrong", async () => ({ id: 1, name: "Ada" }), { response: user })
     .get("/free", () => ({ anything: true }));
+});
 
 it("[ERRORS/AC-5] LynError is a typed class with readonly fields", () => {
   const error: LynError = new LynError("POST_NOT_FOUND", 404, "Post not found", { id: "1" });
