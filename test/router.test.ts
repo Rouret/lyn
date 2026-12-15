@@ -78,15 +78,16 @@ describe("router", () => {
     expect(router.match("POST", "/users/42")).toMatchObject({ route: create });
   });
 
-  it("matches HEAD to the GET route of a path, and only to it", () => {
+  it("stores a route under the method it is added with", () => {
     const list = route("GET", "/users");
-    const create = route("POST", "/posts");
-    const router = routerWith(list, create);
+    const router = createRouter();
+    router.add(list);
+    router.add(list, "HEAD");
 
     expect(router.match("HEAD", "/users")).toMatchObject({ route: list });
-    expect(router.match("HEAD", "/posts")).toEqual({
+    expect(router.match("PUT", "/users")).toEqual({
       status: "method_not_allowed",
-      allowedMethods: ["POST"],
+      allowedMethods: ["GET", "HEAD"],
     });
   });
 

@@ -310,7 +310,7 @@ it("[HTTP-METHODS/AC-3] types patch like put and keeps get bodiless", () => {
     .get("/items", () => []);
   chained satisfies Lyn;
   // @ts-expect-error get takes no body schema
-  app.get("/items", () => [], { body: z.object({ name: z.string() }) });
+  app.get("/catalog", () => [], { body: z.object({ name: z.string() }) });
   // @ts-expect-error ctx.db only exists with a database
   app.patch("/items/:id", ({ db }) => db);
   expect(true).toBe(true);
