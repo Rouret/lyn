@@ -1,4 +1,4 @@
-import { defineAuth } from "#lyn/auth";
+import { defineAuth, type AuthConfig } from "#lyn/auth";
 import { Lyn } from "#lyn/index";
 import { describe, expect, it } from "bun:test";
 import { withEnv } from "test/auth-helpers";
@@ -16,7 +16,7 @@ const AUTH_ENV = {
   BETTER_AUTH_URL: "http://localhost:3000",
 };
 const LYN_ERROR_REF = { $ref: "#/components/schemas/LynError" };
-const SESSION_COOKIE = "better-auth.session_token";
+const SESSION_COOKIE = "lyn.session_token";
 
 type Response = { content?: Record<string, { schema: unknown }> };
 type Operation = {
@@ -40,7 +40,7 @@ const specOf = async (app: { handle: (request: Request) => Promise<globalThis.Re
 const errorSchemaOf = (operation: Operation | undefined, status: string) =>
   operation?.responses[status]?.content?.["application/json"]?.schema;
 
-const authApp = (auth: Parameters<typeof defineAuth>[0], schema: Record<string, unknown>) =>
+const authApp = <const TAuth extends AuthConfig>(auth: TAuth, schema: Record<string, unknown>) =>
   withEnv(AUTH_ENV, () =>
     new Lyn({
       ...TEST_LYN_CONFIG,
