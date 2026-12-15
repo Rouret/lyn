@@ -705,6 +705,8 @@ Todo: Redis rate-limit storage for auth.
 - Tracker : hall, projet LYN. Statuts : prêt = `todo`, en cours = `doing`, à reviewer = `review`, renvoyé = `changes_requested`, à merger = `ready_to_merge`, bloqué = `blocked`, fait = `done`. Labels : aucun.
 - Branche principale : `main`. Feature map : `docs/features/` (une fiche par feature du framework, créée au premier ticket qui la touche).
 - Worktree : `<dossier parent>/.worktrees/<dépôt>-<ID>`.
+- Language: everything that enters the repository (commits, docs, PR titles and bodies) is in English, including messages the factory suggests in French: the seal commit is `docs(features): seal <ID>`.
+- Sealing: never commit directly on `main`. The seal of a merged ticket ships in the next ticket's pull request.
 
 ### Démarrage d'un worktree
 
