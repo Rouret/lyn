@@ -1,8 +1,8 @@
 ---
 id: HTTP-METHODS
 from: []
-paths: [src/index.ts, src/types.ts, src/utils.ts, src/request.ts, src/router.ts, src/features/openapi.ts]
-verify: NODE_ENV=lyn-test bun test test/http-methods.test.ts test/usage
+paths: [src/index.ts, src/types.ts, src/utils.ts, src/request.ts, src/router.ts, src/http-method.ts, src/error.ts, src/features/auth.ts, src/features/cors.ts]
+verify: NODE_ENV=lyn-test bun test test/http-methods.test.ts test/auth.test.ts test/types.test.ts test/usage (with TEST_DATABASE_URL for the auth cases)
 verified_sha: pending
 ---
 # HTTP methods: HEAD and PATCH
