@@ -113,4 +113,28 @@ describe("OpenAPI document", () => {
     const paths = Object.keys((await specOf(app)).paths);
     expect(paths).toEqual(["/me"]);
   });
+
+  it("documents a body field with a default as optional", async () => {
+    const app = new Lyn({ ...TEST_LYN_CONFIG, openapi: { info: INFO } }).post(
+      "/notes",
+      ({ body }) => body,
+      { body: z.object({ text: z.string(), pinned: z.boolean().default(false) }) }
+    );
+
+    const schema = (await specOf(app)).paths["/notes"]?.post?.requestBody?.content["application/json"]
+      ?.schema as { required?: string[] };
+    expect(schema.required).toEqual(["text"]);
+  });
+
+  it("turns a wildcard route into a path template with a string parameter", async () => {
+    const app = new Lyn({ ...TEST_LYN_CONFIG, openapi: { info: INFO } }).get("/files/*", () => "file");
+
+    const paths = (await specOf(app)).paths;
+    expect(Object.keys(paths)).toEqual(["/files/{wildcard}"]);
+    expect(parameter(paths["/files/{wildcard}"]?.get, "wildcard")).toMatchObject({
+      in: "path",
+      required: true,
+      schema: { type: "string" },
+    });
+  });
 });

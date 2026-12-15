@@ -31,4 +31,6 @@ Preuve : document JSON lu dans la réponse.
 Recette : CLAUDE.md, section « Features » (un fichier + une entrée dans `BUILT_IN_FEATURES`).
 
 ## Pièges
+- Les schémas sont générés côté entrée (`io: "input"`) : un champ avec `.default()` n'est pas requis. Test « documents a body field with a default as optional ».
+- Une route wildcard devient `{wildcard}`, paramètre de chemin `string`. Test « turns a wildcard route into a path template with a string parameter ».
 - Les routes utilisateur s'ajoutent après le constructeur : la spec se calcule à la requête, pas à la création de la feature.
