@@ -23,7 +23,7 @@ const LOCALES = {
 
 describe("auth emails", () => {
   describe.each(["en", "fr"] as const)("in %s", (locale) => {
-    it.each(LINK_KINDS)("renders %s with its link", (kind) => {
+    it.each([...LINK_KINDS])("renders %s with its link", (kind) => {
       const email = renderAuthEmail(kind, { ...BASE, url: URL_WITH_QUERY, organization: "Team" }, { locale });
 
       expect(email.kind).toBe(kind);

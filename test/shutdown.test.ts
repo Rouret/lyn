@@ -13,7 +13,7 @@ describe("shutdown on signal", () => {
     for (const signal of SIGNALS) process.off(signal, keepProcessAlive);
   });
 
-  it.each(SIGNALS)("stops every registered app on %s, then detaches", async (signal) => {
+  it.each([...SIGNALS])("stops every registered app on %s, then detaches", async (signal) => {
     process.on(signal, keepProcessAlive);
     const before = process.listenerCount(signal);
     const first = { stop: mock(async () => {}) };
