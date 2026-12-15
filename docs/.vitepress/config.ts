@@ -5,6 +5,7 @@ export default defineConfig({
   description: "The batteries-included backend for Bun: routes, Postgres and auth in one install",
   base: "/lyn/",
   cleanUrls: true,
+  srcExclude: ["features/**"],
   lastUpdated: true,
   themeConfig: {
     nav: [
