@@ -5,31 +5,31 @@ paths: [src/request.ts, src/index.ts, src/node-env.ts, src/features/auth.ts]
 verify: NODE_ENV=lyn-test bun test test/security-headers.test.ts
 verified_sha: db5d3ff
 ---
-# En-têtes de sécurité par défaut
+# Default security headers
 
-## Sous-features
-- En-têtes navigateur sur toute réponse (succès, erreurs, préflight)
-- HSTS hors développement
+## Sub-features
+- Browser headers on every response (success, errors, preflight)
+- HSTS outside development
 
-## Accès
-Automatique, sans option : toute réponse construite par Lyn (`handleResponse`, `handleError`, préflight OPTIONS, `invalidHostResponse`).
+## Access
+Automatic, no option: every response Lyn builds (`handleResponse`, `handleError`, OPTIONS preflight, `invalidHostResponse`).
 
-## Critères
-- AC-1 Une réponse de succès porte `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
-- AC-2 Les réponses 404, 405, 400 VALIDATION et 500 portent les mêmes en-têtes.
-- AC-3 Un `Content-Security-Policy` fixé par le handler (`set.headers` ou `Response`) est gardé.
-- AC-4 `Strict-Transport-Security: max-age=31536000; includeSubDomains` quand `NODE_ENV` n'est ni `development`, ni `test`, ni `lyn-test` ; absent sinon.
-- AC-5 Les en-têtes CORS de la préflight sont inchangés.
+## Criteria
+- AC-1 A successful response carries `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
+- AC-2 404, 405, 400 VALIDATION and 500 responses carry the same headers.
+- AC-3 A `Content-Security-Policy` set by the handler (`set.headers` or a `Response`) is kept.
+- AC-4 `Strict-Transport-Security: max-age=31536000; includeSubDomains` when `NODE_ENV` is not `development`, `test` or `lyn-test`; absent otherwise.
+- AC-5 The preflight's CORS headers are unchanged.
 
-## Pilotage
-1. `app.handle(new Request(...))` sur une app construite avec `TEST_LYN_CONFIG` (verified)
-Preuve : en-têtes lus sur la `Response`.
+## Steering
+1. `app.handle(new Request(...))` on an app built with `TEST_LYN_CONFIG` (verified)
+Proof: headers read from the `Response`.
 
-## Intégration
-Recette : CLAUDE.md, sections « Request lifecycle » et « Features ».
+## Integration
+Recipe: CLAUDE.md, sections "Request lifecycle" and "Features".
 
-## Pièges
-- La préflight CORS (204 OPTIONS) porte aussi les en-têtes : test « adds the security headers to the CORS preflight response ».
-- `invalidHostResponse` les porte aussi, mais n'est testable que derrière `listen()` (`handle()` ne vérifie pas le Host) : couvert par la revue, pas par un test.
-- La valeur de HSTS dépend de `NODE_ENV` lu à la construction de l'app, pas à chaque requête.
-- Ne pas créer d'objet `Headers` quand le handler n'en a pas touché (commit `perf(request)`).
+## Pitfalls
+- The CORS preflight (204 OPTIONS) carries the headers too: test "adds the security headers to the CORS preflight response".
+- `invalidHostResponse` carries them too, but can only be tested behind `listen()` (`handle()` does not check the Host): covered by review, not by a test.
+- The HSTS value depends on `NODE_ENV` read when the app is built, not on each request.
+- Never create a `Headers` object when the handler did not touch them (commit `perf(request)`).
