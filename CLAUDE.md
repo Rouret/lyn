@@ -93,6 +93,7 @@ src/
   project-config.ts  loadDatabasePaths / loadAuthPaths: optional lyn.config.ts (cwd), defaults src/db/schema.ts, drizzle/,
                src/auth.ts, src/db/auth-schema.ts (CLI + migrateOnStart)
   client-ip.ts createClientIpResolver: server.clientIp ("socket" | x-forwarded-for + hops | single-value header)
+  node-env.ts  isStrictNodeEnv: any NODE_ENV other than development / test / lyn-test is strict
   migrations.ts  assertMigrationsExist, applyMigrations (drizzle migrator on a reserved connection holding pg_advisory_lock)
   db.ts        public `@rouret/lyn/db` entry: re-exports drizzle-orm + drizzle-orm/pg-core (5 ambiguous types re-exported from pg-core)
   features/
