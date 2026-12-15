@@ -3,7 +3,7 @@ id: SEC-HEADERS
 from: []
 paths: [src/request.ts, src/index.ts, src/node-env.ts, src/features/auth.ts]
 verify: NODE_ENV=lyn-test bun test test/security-headers.test.ts
-verified_sha:
+verified_sha: db5d3ff
 ---
 # En-têtes de sécurité par défaut
 
