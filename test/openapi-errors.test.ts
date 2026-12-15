@@ -93,6 +93,18 @@ describe("OpenAPI errors and security", () => {
     const publicRoute = spec.paths["/public"]?.get;
     expect(publicRoute?.security).toBeUndefined();
     expect(publicRoute?.responses).not.toHaveProperty("401");
+    expect(publicRoute?.responses).not.toHaveProperty("403");
+  });
+
+  it("[OPENAPI/AC-10] documents 401 and 403 on a route with a permission guard", async () => {
+    const app = authApp(fullAuthConfig, fullAuthSchema).delete("/projects", () => undefined, {
+      auth: { permission: { organization: ["update"] }, organization: "active" },
+    });
+    const removeUser = (await specOf(app)).paths["/projects"]?.delete;
+
+    expect(errorSchemaOf(removeUser, "401")).toEqual(LYN_ERROR_REF);
+    expect(errorSchemaOf(removeUser, "403")).toEqual(LYN_ERROR_REF);
+    expect(removeUser?.security?.length).toBeGreaterThan(0);
   });
 
   it("[OPENAPI/AC-11] adds the bearer and API key schemes when their plugins are on", async () => {
@@ -105,7 +117,11 @@ describe("OpenAPI errors and security", () => {
     expect(schemes).toContainEqual(expect.objectContaining({ type: "http", scheme: "bearer" }));
     expect(schemes).toContainEqual(expect.objectContaining({ type: "apiKey", in: "header" }));
     const me = spec.paths["/me"]?.get;
-    expect(me?.security).toHaveLength(Object.keys(spec.components?.securitySchemes ?? {}).length);
+    const schemeNames = Object.keys(spec.components?.securitySchemes ?? {}).sort();
+    expect(schemeNames).toHaveLength(3);
+    expect(me?.security?.map((requirement) => Object.entries(requirement)).sort()).toEqual(
+      schemeNames.map((name) => [[name, []]])
+    );
     expect(errorSchemaOf(me, "401")).toEqual(LYN_ERROR_REF);
     expect(errorSchemaOf(me, "403")).toEqual(LYN_ERROR_REF);
   });
