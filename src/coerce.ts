@@ -9,7 +9,7 @@ const BOOLEAN_VALUES: Record<string, boolean> = {
 
 const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
-const unwrapOptional = (field: ZodType): ZodType =>
+export const unwrapOptional = (field: ZodType): ZodType =>
   field instanceof ZodOptional ? (field.unwrap() as ZodType) : field;
 
 export const coerceValue = (field: ZodType, rawValue: string): unknown => {

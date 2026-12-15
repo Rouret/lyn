@@ -26,6 +26,7 @@ import {
   type LynAuthDefinition,
 } from "#lyn/features/auth";
 import type { ClientInfo, Feature } from "#lyn/features/feature";
+import { openapiFeature } from "#lyn/features/openapi";
 import { rateLimitFeature } from "#lyn/features/rate-limit";
 import { resolveMaxBodyBytes } from "#lyn/body";
 import { createClientIpResolver, type ClientIpResolver } from "#lyn/client-ip";
@@ -74,7 +75,15 @@ const DEFAULT_LYN_CONFIG: Pick<LynConfig, "start"> = {
   },
 };
 
-const BUILT_IN_FEATURES = [databaseFeature, authFeature, corsFeature, rateLimitFeature];
+const BUILT_IN_FEATURES = {
+  database: databaseFeature,
+  auth: authFeature,
+  cors: corsFeature,
+  rateLimit: rateLimitFeature,
+  openapi: openapiFeature,
+};
+
+type ReservedPrefix = { prefix: string; owner: string };
 
 const ANY_FREE_PORT = 0;
 const LOOPBACK_HOST = "127.0.0.1";
@@ -108,7 +117,7 @@ class Lyn<
   private status: ServerStatus = "stopped";
   private config: LynConfig<TEnvConfig, TSchema, TAuth>;
   private readonly features: Feature[];
-  private readonly reservedPrefixes: string[];
+  private readonly reservedPrefixes: ReservedPrefix[];
   private readonly guards: RouteGuards | undefined;
   private readonly hasRequestGuards: boolean;
   private readonly appContext: Record<string, unknown>;
@@ -123,9 +132,12 @@ class Lyn<
     config: LynConfig<TEnvConfig, TSchema, TAuth> & AuthNeedsDatabase<TAuth> = {} as never
   ) {
     // TODO: create a lyn.config.ts file to store the config
-    const featureSetups = BUILT_IN_FEATURES.map((defineFeature) =>
-      defineFeature(config)
-    ).filter(isDefined);
+    const featureSetups = Object.entries(BUILT_IN_FEATURES)
+      .map(([name, defineFeature]) => {
+        const setup = defineFeature(config);
+        return setup && { name, ...setup };
+      })
+      .filter(isDefined);
     const [env, ...featureEnvs] = parseEnvs(
       { ...lynEnvConfig, ...config.env },
       ...featureSetups.map((setup) => setup.env ?? {})
@@ -164,7 +176,12 @@ class Lyn<
       authenticate: guardFeature.authenticate!,
       authorize: guardFeature.authorize,
     };
-    this.reservedPrefixes = this.features.flatMap((feature) => feature.reservedPrefixes ?? []);
+    this.reservedPrefixes = this.features.flatMap((feature, index) =>
+      (feature.reservedPrefixes ?? []).map((prefix) => ({
+        prefix,
+        owner: featureSetups[index]!.name,
+      }))
+    );
     for (const route of this.features.flatMap((feature) => feature.routes ?? []))
       this.router.add(route);
   }
@@ -263,14 +280,17 @@ class Lyn<
   }
 
   private addRoute(route: Route<any, any, any, any>) {
-    const reservedBy = this.reservedPrefixes.find((prefix) => isUnderPrefix(route.path, prefix));
+    const reservedBy = this.reservedPrefixes.find(({ prefix }) => isUnderPrefix(route.path, prefix));
     if (reservedBy)
-      throw new Error(`Route path ${route.path} is reserved: ${reservedBy} belongs to auth`);
+      throw new Error(
+        `Route path ${route.path} is reserved: ${reservedBy.prefix} belongs to ${reservedBy.owner}`
+      );
     if (route.validation?.auth !== undefined && !this.guards)
       throw new LynAuthError(
         `Route ${route.method} ${route.path} declares auth, but no auth is configured: pass auth to new Lyn()`
       );
     this.router.add(route);
+    for (const feature of this.features) feature.onRoute?.(route);
   }
 
   private mapError = (error: unknown) => {

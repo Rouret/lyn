@@ -98,11 +98,12 @@ src/
   db.ts        public `@rouret/lyn/db` entry: re-exports drizzle-orm + drizzle-orm/pg-core (5 ambiguous types re-exported from pg-core)
   features/
     feature.ts   FeatureDefinition: config → { env?, create({ app, own, context }) → Feature } | undefined; Feature: { context?, routes?,
-                 reservedPrefixes?, authenticate?, logPath?, onRequest? (async), onStart?, onStop?, onResponse?, mapError? } — internal, not a public plugin API
+                 reservedPrefixes?, authenticate?, logPath?, onRequest? (async), onStart?, onStop?, onResponse?, mapError?, onRoute? } — internal, not a public plugin API
     auth.ts      authFeature (no runtime better-auth import): env (BETTER_AUTH_SECRET/URL/TRUSTED_ORIGINS), strict-env checks,
                  GET+POST basePath/* routes, authenticate (getSession + Origin check), APIError mapping, logPath, pinned-options check,
                  the auth types (LynAuthDefinition, AuthOf, AuthContext, GuardOf, GuardContext)
     cors.ts      CorsConfig, corsFeature (onResponse: actual + preflight headers)
+    openapi.ts   OpenApiConfig, openapiFeature (GET path → OpenAPI 3.1 document of the user routes collected by onRoute)
     rate-limit.ts  RateLimitConfig, rateLimitFeature (onRequest: fixed window per key, in memory, 429 + Retry-After)
     database.ts  DatabaseConfig, databaseFeature (DATABASE_URL env, Bun SQL, snake_case, ping / close, Postgres SQLSTATE → 409/400), DatabaseContext, DatabaseOf
   router.ts    Segment trie: path validation, matching, params extraction
@@ -250,7 +251,8 @@ when the handler did not set it.
 ### Features (`src/features/`)
 
 Built-in features are internal modules listed in `BUILT_IN_FEATURES`
-(`src/index.ts`). Each exports a `FeatureDefinition`: `(config) → undefined`
+(`src/index.ts`), an ordered object whose keys name the owner in the
+"is reserved: … belongs to <key>" error. Each exports a `FeatureDefinition`: `(config) → undefined`
 when disabled, else `{ env?, create }`. The constructor collects every
 feature's `env` and parses it with the user's in one `parseEnvs` pass (one
 `LynEnvError`, kept off `app.env`), then calls `create({ app, own })` with
@@ -317,7 +319,7 @@ Users only see `new Lyn({ … })` options.
   parameter and `CompiledOptions` keeps the plugins tuple and the
   `additionalFields` types; never intersect it with `BetterAuthOptions`
   (that widens every field).
-- `authFeature` (order: database, auth, cors, rate limit) parses
+- `authFeature` (order: database, auth, cors, rate limit, openapi) parses
   `BETTER_AUTH_SECRET` (`minLength: 32`, placeholders refused),
   `BETTER_AUTH_URL` (`type: "url"`) and `BETTER_AUTH_TRUSTED_ORIGINS`
   (optional) with the user env. `NODE_ENV` other than development / test /
@@ -361,6 +363,20 @@ Users only see `new Lyn({ … })` options.
   `status === "FOUND"`.
 - `test/auth.test.ts` (Postgres) covers the flows and the better-auth
   behaviours Lyn relies on; run it on every better-auth upgrade (`~1.7.7`).
+
+### OpenAPI (`src/features/openapi.ts`)
+
+Disabled unless `config.openapi` is set. Serves `GET <path>` (default
+`/openapi.json`, reserved like the auth prefix). User routes are added
+after the constructor, so `Lyn.addRoute` passes each one to every
+feature's `onRoute`; feature routes never go through it, so the document
+lists only user routes. The document is built on each request: paths
+`:id` → `{id}`, path params (required, `{ type: "string" }` without a
+params schema), query params (required unless `.optional()`, unwrapped
+with `unwrapOptional` from `coerce.ts`), `requestBody` from
+`z.toJSONSchema(body)`, and only the method's default status in
+`responses`. `toJSONSchema` runs with `unrepresentable: "any"`, so a
+transform never turns the spec into a 500.
 
 ### Rate limit (`src/features/rate-limit.ts`)
 
@@ -666,7 +682,7 @@ Done: routes, lifecycle, body/params/query validation, logger, env vars,
 CORS, Postgres with Drizzle, documentation, CLI and migrations, example
 project, publish to npm, auth (email + password, social, magic link,
 email codes, two-factor, passkeys, bearer, roles, organizations, API keys,
-JWT), security checklist.
+JWT), security checklist, OpenAPI document.
 Todo: Redis rate-limit storage for auth.
 
 ## Factory
