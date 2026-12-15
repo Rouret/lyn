@@ -1,4 +1,4 @@
-import { unwrapOptional } from "#lyn/coerce";
+import { unwrapField } from "#lyn/coerce";
 import type { AuthGuard, AuthRuntime, LynAuthDefinition } from "#lyn/features/auth";
 import type { FeatureDefinition } from "#lyn/features/feature";
 import { HTTP_STATUS } from "#lyn/http-status";
@@ -17,7 +17,7 @@ type JsonSchema = Record<string, unknown>;
 type Parameter = {
   name: string;
   in: "path" | "query";
-  required?: true;
+  required: boolean;
   schema: JsonSchema;
 };
 type OperationResponse = { description: string; content?: { [JSON_MEDIA_TYPE]: { schema: JsonSchema } } };
@@ -88,13 +88,11 @@ const pathParameters = (route: AnyRoute): Parameter[] => {
 const queryParameters = (route: AnyRoute): Parameter[] => {
   const shape: Record<string, ZodType> = route.validation?.query?.shape ?? {};
   return Object.entries(shape).map(([name, field]) => {
-    const fieldType = unwrapOptional(field);
-    const isOptional = fieldType !== field;
     return {
       name,
       in: "query",
-      ...(isOptional ? {} : { required: true }),
-      schema: toJsonSchema(fieldType),
+      required: unwrapField(field) === field,
+      schema: toJsonSchema(field),
     };
   });
 };

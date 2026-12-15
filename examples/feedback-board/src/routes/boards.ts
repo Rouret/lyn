@@ -8,25 +8,12 @@ import { httpError } from "../errors";
 const PAGE_SIZE = 20;
 
 const SORTS = ["top", "new"] as const;
-type Sort = (typeof SORTS)[number];
 type PostStatus = (typeof POST_STATUSES)[number];
 
 const findBoardOrThrow = async (db: Db, slug: string) => {
   const board = await db.query.boards.findFirst({ where: eq(boards.slug, slug) });
   if (!board) throw httpError(404, "BOARD_NOT_FOUND", `Board "${slug}" not found`);
   return board;
-};
-
-// TODO(lyn) LYN-19: query schemas don't accept z.enum() or .default(), so
-// `sort` and `status` are plain strings checked by hand.
-const oneOf = <T extends string>(
-  allowed: readonly T[],
-  value: string | undefined,
-  field: string
-): T | undefined => {
-  if (value === undefined || (allowed as readonly string[]).includes(value))
-    return value as T | undefined;
-  throw httpError(400, "VALIDATION", `${field} must be one of: ${allowed.join(", ")}`);
 };
 
 const countPostsByStatus = async (db: Db, boardId: string) => {
@@ -60,9 +47,7 @@ export const registerBoardRoutes = (app: App) =>
       "/boards/:slug/posts",
       async ({ db, params, query }) => {
         const board = await findBoardOrThrow(db, params.slug);
-        const sort: Sort = oneOf(SORTS, query.sort, "sort") ?? "top";
-        const status = oneOf(POST_STATUSES, query.status, "status");
-        const page = query.page ?? 1;
+        const { sort, status, page } = query;
 
         const rows = await db.query.posts.findMany({
           columns: PRIVATE_POST_COLUMNS,
@@ -87,9 +72,9 @@ export const registerBoardRoutes = (app: App) =>
       {
         params: boardParams,
         query: z.object({
-          sort: z.string().optional(),
-          status: z.string().optional(),
-          page: z.number().int().positive().optional(),
+          sort: z.enum(SORTS).default("top"),
+          status: z.enum(POST_STATUSES).optional(),
+          page: z.number().int().positive().default(1),
         }),
       }
     )

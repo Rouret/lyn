@@ -107,8 +107,8 @@ src/
     rate-limit.ts  RateLimitConfig, rateLimitFeature (onRequest: fixed window per key, in memory, 429 + Retry-After)
     database.ts  DatabaseConfig, databaseFeature (DATABASE_URL env, Bun SQL, snake_case, ping / close, Postgres SQLSTATE → 409/400), DatabaseContext, DatabaseOf
   router.ts    Segment trie: path validation, matching, params extraction
-  coerce.ts    coerceValue: plain decimal or boolean according to the zod field (unwraps .optional(); hex and exponents stay strings)
-  query.ts     parseQuery: reads schema keys from URLSearchParams, coerceValue, safeParse
+  coerce.ts    coerceValue: plain decimal or boolean according to the zod field (unwraps .optional() / .default() with unwrapField; hex and exponents stay strings)
+  query.ts     parseQuery: reads schema keys from URLSearchParams (getAll for z.array fields), coerceValue, safeParse
   params.ts    parseParams: coerceValue on router params, safeParse
   body.ts      readJsonBody: size cap (413, default 1 MiB, server.maxBodyBytes), NO_BODY, JSON content type (415), JSON.parse inside try (INVALID_JSON)
   request-log.ts  resolveRequestId (safe incoming X-Request-Id or UUID), logRequest (level by status),
@@ -372,8 +372,8 @@ after the constructor, so `Lyn.addRoute` passes each one to every
 feature's `onRoute`; feature routes never go through it, so the document
 lists only user routes. The document is built on each request: paths
 `:id` → `{id}` and a trailing `*` → `{wildcard}`, path params (required, `{ type: "string" }` without a
-params schema), query params (required unless `.optional()`, unwrapped
-with `unwrapOptional` from `coerce.ts`), `requestBody` from
+params schema), query params (required unless `.optional()` or `.default()`,
+detected with `unwrapField` from `coerce.ts`), `requestBody` from
 `z.toJSONSchema(body)`, the method's default status in `responses`, plus
 `LynError` errors (`components.schemas.LynError`): 400 when a
 body/params/query schema exists, 401 + 403 for `auth` guards other than
@@ -436,8 +436,10 @@ change ships with `@ts-expect-error` / `satisfies` cases in
 `test/types.test.ts`. Allowed schema shapes:
 
 - body: any `ZodType`
-- params: `z.object` of `ZodString | ZodNumber`
-- query: `z.object` of `ZodString | ZodNumber | ZodBoolean` (optionally `.optional()`)
+- params: `z.object` of `ZodString | ZodStringFormat | ZodNumber | ZodEnum`
+  (`ZodStringFormat` covers `z.uuid()`, `z.email()`, `z.iso.datetime()`…)
+- query: `z.object` of those plus `ZodBoolean`, or a `ZodArray` of one of
+  them, each optionally `.optional()` or `.default()`
 
 ### Build (`scripts/build.ts`)
 

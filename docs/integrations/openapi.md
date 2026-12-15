@@ -28,7 +28,7 @@ Every route you declare, with:
   (a string path parameter named `wildcard`);
 - each path parameter, required, typed from `params`;
 - each query parameter from `query`, required unless the field is
-  `.optional()`;
+  `.optional()` or has a `.default()`;
 - the JSON request body from `body`, as JSON Schema; a field with
   `.default()` is optional, since the client may leave it out;
 - the default success status of the method (`200` for GET and PUT, `201`
