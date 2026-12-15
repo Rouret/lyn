@@ -1,4 +1,4 @@
-import { Lyn } from "#lyn/index";
+import { Lyn, LynError } from "#lyn/index";
 import { expect, it } from "bun:test";
 import { TEST_LYN_CONFIG } from "test/constantsTest";
 import z from "zod";
@@ -340,4 +340,23 @@ it("[RESPONSE-SCHEMA/AC-1] types the handler's return value from the response sc
     // @ts-expect-error id must be a string
     .get("/async-wrong", async () => ({ id: 1, name: "Ada" }), { response: user })
     .get("/free", () => ({ anything: true }));
+
+it("[ERRORS/AC-5] LynError is a typed class with readonly fields", () => {
+  const error: LynError = new LynError("POST_NOT_FOUND", 404, "Post not found", { id: "1" });
+  const code: string = error.code;
+  const status: number = error.status;
+  const headers: Headers = error.headers;
+  headers.set("Retry-After", "5");
+
+  // @ts-expect-error code is readonly
+  error.code = "OTHER";
+  // @ts-expect-error status is readonly
+  error.status = 200;
+  // @ts-expect-error headers is readonly
+  error.headers = new Headers();
+  // @ts-expect-error the message is required
+  new LynError("POST_NOT_FOUND", 404);
+
+  expect(error).toBeInstanceOf(Error);
+  expect({ code: typeof code, status: typeof status }).toEqual({ code: "string", status: "number" });
 });

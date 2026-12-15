@@ -18,7 +18,7 @@ verified_sha:
 - AC-2 The fourth argument `cause` is sent as the body's `cause`.
 - AC-3 Headers set on `error.headers` before throwing are on the response.
 - AC-4 A `LynError` with a status outside 400–599 answers a generic 500 with no detail.
-- AC-5 `LynError` is a typed class usable in user code: `instanceof Error`, `code: string`, `status: number`.
+- AC-5 `LynError` is a typed public class usable in user code (`test/types.test.ts`): `instanceof Error`, readonly `code: string`, `status: number` and `headers: Headers`, `message` required.
 - AC-6 The example throws `LynError` (no `httpError`, no `TODO(lyn) no-public-lyn-error`), the usage gap is a plain test, and the docs teach `LynError` instead of duck typing.
 
 ## Driving
