@@ -20,12 +20,12 @@ type Parameter = {
   required?: true;
   schema: JsonSchema;
 };
-type Response = { description: string; content?: { [JSON_MEDIA_TYPE]: { schema: JsonSchema } } };
+type OperationResponse = { description: string; content?: { [JSON_MEDIA_TYPE]: { schema: JsonSchema } } };
 type SecurityRequirement = Record<string, string[]>;
 type Operation = {
   parameters?: Parameter[];
   requestBody?: { required: true; content: { [JSON_MEDIA_TYPE]: { schema: JsonSchema } } };
-  responses: Record<string, Response>;
+  responses: Record<string, OperationResponse>;
   security?: SecurityRequirement[];
 };
 type SecuritySchemes = Record<string, JsonSchema>;
@@ -51,7 +51,7 @@ const PLUGIN_ID = { bearer: "bearer", apiKey: "api-key" } as const;
 // An empty requirement lets the client call without credentials.
 const ANONYMOUS: SecurityRequirement = {};
 
-const errorResponse = (description: string): Response => ({
+const errorResponse = (description: string): OperationResponse => ({
   description,
   content: {
     [JSON_MEDIA_TYPE]: { schema: { $ref: `#/components/schemas/${LYN_ERROR_SCHEMA_NAME}` } },
@@ -201,7 +201,10 @@ export const openapiFeature: FeatureDefinition = (config) => {
       let securitySchemes: Promise<SecuritySchemes> | undefined;
       const handler = async () => {
         if (auth && definition)
-          securitySchemes ??= securitySchemesOf(auth, definition.apiKeyHeaders);
+          securitySchemes ??= securitySchemesOf(auth, definition.apiKeyHeaders).catch((error: unknown) => {
+            securitySchemes = undefined;
+            throw error;
+          });
         return buildDocument(openapi.info, userRoutes, await securitySchemes);
       };
       return {

@@ -381,8 +381,8 @@ body/params/query schema exists, 401 + 403 for `auth` guards other than
 transform never turns the spec into a 500, and `io: "input"`, so a
 `.default()` field is not required.
 With auth, the feature reads `context.auth` (auth comes earlier in
-`BUILT_IN_FEATURES`) and builds `securitySchemes` once, on the first
-request, from `$context` (no SQL): `sessionCookie` (real
+`BUILT_IN_FEATURES`) and builds `securitySchemes` on the first
+successful request (a failure is not cached), from `$context` (no SQL): `sessionCookie` (real
 `authCookies.sessionToken.name`), `bearerAuth` and `apiKey` when the
 `bearer` / `api-key` plugin ids are in `options.plugins`. API key header
 names come from `definition.apiKeyHeaders` (the plugin hides its

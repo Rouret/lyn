@@ -64,7 +64,8 @@ answers without credentials too, and documents no `401` or `403`: a
 missing session runs the handler signed out.
 
 The document is public: no `auth` guard protects it, so anyone who can
-reach your API can read it.
+reach your API can read it. It contains the name of the session cookie and of
+the API key headers, never a secret or a token.
 
 ## Options
 
