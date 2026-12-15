@@ -130,7 +130,7 @@ describe.skipIf(!TEST_DATABASE_URL)("[USAGE/AC-1] POC CRUD profile (Postgres)", 
 });
 
 describe("[USAGE/AC-3] POC CRUD known gaps", () => {
-  it("[USAGE/AC-3] LYN-20: exposes ctx.params on a route without a params schema", async () => {
+  it("[USAGE/AC-3] exposes ctx.params on a route without a params schema", async () => {
     const app = new Lyn(TEST_LYN_CONFIG).get(
       "/todos/:id",
       ({ params }) => ({ id: params.id })
@@ -139,8 +139,8 @@ describe("[USAGE/AC-3] POC CRUD known gaps", () => {
     expect(await (await createTestClient(app).get("/todos/42")).json()).toEqual({ id: "42" });
   });
 
-  it.failing("[USAGE/AC-3] LYN-21: exports LynError from @rouret/lyn", () => {
-    // @ts-expect-error LYN-21: LynError is not exported yet
+  it.failing("[USAGE/AC-3] no-public-lyn-error: exports LynError from @rouret/lyn", () => {
+    // @ts-expect-error no-public-lyn-error: LynError is not exported yet
     const { LynError } = lyn;
 
     expect(LynError).toBeFunction();

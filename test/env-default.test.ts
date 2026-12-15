@@ -95,5 +95,5 @@ it("[ENV/AC-5] the example takes PORT from its env config with a default", async
   expect(app).toMatch(/name: "PORT", type: "number", default: 3000/);
   expect(index).toContain("app.env.port");
   expect(index).not.toContain("Bun.env.PORT");
-  expect(index).not.toContain("LYN-25");
+  expect(index).not.toContain("TODO(lyn)");
 });

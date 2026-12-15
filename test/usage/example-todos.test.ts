@@ -2,7 +2,7 @@ import { Glob } from "bun";
 import { expect, it } from "bun:test";
 
 const REPOSITORY_ROOT = `${import.meta.dir}/../..`;
-const TICKET = /\bLYN-\d+\b/;
+const GAP = /TODO\(lyn\) ([a-z0-9-]+):/;
 
 const readAll = async (pattern: string, cwd: string) => {
   const texts: { path: string; text: string }[] = [];
@@ -12,17 +12,17 @@ const readAll = async (pattern: string, cwd: string) => {
   return texts;
 };
 
-it("[USAGE/AC-5] every TODO(lyn) in the examples names a ticket covered by test/usage", async () => {
+it("[USAGE/AC-5] every TODO(lyn) in the examples names a gap covered by test/usage", async () => {
   const usageTests = (await readAll("**/*.ts", import.meta.dir)).map(({ text }) => text).join("\n");
   const sources = await readAll("examples/*/src/**/*.ts", REPOSITORY_ROOT);
   const todos = sources.flatMap(({ path, text }) =>
     text
       .split("\n")
       .filter((line) => line.includes("TODO(lyn)"))
-      .map((line) => ({ path, ticket: TICKET.exec(line)?.[0] }))
+      .map((line) => ({ path, gap: GAP.exec(line)?.[1] }))
   );
 
-  const uncovered = todos.filter(({ ticket }) => !ticket || !usageTests.includes(`${ticket}:`));
+  const uncovered = todos.filter(({ gap }) => !gap || !usageTests.includes(`${gap}:`));
 
   expect(todos.length).toBeGreaterThan(0);
   expect(uncovered).toEqual([]);
