@@ -96,4 +96,16 @@ describe("security headers", () => {
     expect(response.headers.get("access-control-allow-headers")).toBe("content-type");
     expect(response.headers.get("vary")).toBe("Origin");
   });
+
+  it("adds the security headers to the CORS preflight response", async () => {
+    const response = await createApp().handle(
+      new Request("http://lyn.test/users", {
+        method: "OPTIONS",
+        headers: { Origin: "https://app.example.com", "Access-Control-Request-Method": "POST" },
+      })
+    );
+
+    expect(response.status).toBe(204);
+    expect(securityHeadersOf(response)).toEqual(SECURITY_HEADERS);
+  });
 });

@@ -29,5 +29,7 @@ Preuve : en-têtes lus sur la `Response`.
 Recette : CLAUDE.md, sections « Request lifecycle » et « Features ».
 
 ## Pièges
+- La préflight CORS (204 OPTIONS) porte aussi les en-têtes : test « adds the security headers to the CORS preflight response ».
+- `invalidHostResponse` les porte aussi, mais n'est testable que derrière `listen()` (`handle()` ne vérifie pas le Host) : couvert par la revue, pas par un test.
 - La valeur de HSTS dépend de `NODE_ENV` lu à la construction de l'app, pas à chaque requête.
 - Ne pas créer d'objet `Headers` quand le handler n'en a pas touché (commit `perf(request)`).
