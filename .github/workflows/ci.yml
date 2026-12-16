@@ -43,3 +43,29 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run check:package
+
+  docs-sync:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A feat or fix pull request updates the user docs
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! echo "$TITLE" | grep -Eq '^(feat|fix)(\([^)]*\))?!?:'; then
+            echo "Not a feat or fix: no docs required."; exit 0
+          fi
+          if echo "$BODY" | grep -q 'No docs change:'; then
+            echo "Docs change waived in the pull request body."; exit 0
+          fi
+          if git diff --name-only "$BASE"...HEAD | grep -E '^(docs/|README\.md$)' | grep -vq '^docs/features/'; then
+            echo "User docs updated."; exit 0
+          fi
+          echo "::error::A feat or fix changes what users see: update docs/ (or README.md), or explain why not with a 'No docs change: <reason>' line in the pull request body."
+          exit 1
+

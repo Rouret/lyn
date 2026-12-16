@@ -1,3 +1,7 @@
+---
+description: "Postgres with Drizzle: schema, typed db, connection pool, timeouts, query logs and database errors."
+---
+
 # Database
 
 Lyn has Postgres built in, powered by [Drizzle ORM](https://orm.drizzle.team).

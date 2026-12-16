@@ -1,3 +1,7 @@
+---
+description: "Habits that keep a fast-built API safe and easy to change."
+---
+
 # Best practices
 
 Lyn is made to ship fast, not to ship badly. It already handles a lot for

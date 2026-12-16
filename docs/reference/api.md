@@ -1,3 +1,7 @@
+---
+description: "Every export, option, handler context field, app member, error code and CLI command."
+---
+
 # API reference
 
 A summary of everything Lyn exposes. Each entry links to the page that
@@ -31,8 +35,8 @@ Creates an app. Reads and checks the environment variables right away.
 
 | Option | Type | Page |
 | --- | --- | --- |
-| `env` | `Record<string, { name; type: "string" \| "number" \| "boolean" \| "url"; minLength?; optional? }>` | [Environment variables](../configuration/environment-variables.md) |
-| `cors` | `{ origin, credentials?, allowedHeaders?, exposedHeaders?, maxAge? }` | [CORS](../configuration/cors.md) |
+| `env` | `Record<string, { name; type: "string" \| "number" \| "boolean" \| "url"; minLength?; optional?; default? }>` | [Environment variables](../configuration/environment-variables.md) |
+| `cors` | `{ origin, credentials?, allowedHeaders?, exposedHeaders?, maxAge? }`, or a function of `app.env` returning it | [CORS](../configuration/cors.md) |
 | `rateLimit` | `{ max, windowMs?, key?, skip? }` | [Rate limiting](../configuration/rate-limiting.md) |
 | `database` | `{ schema, url?, pool?, logQueries?, migrateOnStart?, statementTimeoutMs? }` | [Database](../integrations/database.md) |
 | `auth` | the result of `defineAuth()`, needs `database` | [Authentication](../integrations/auth.md) |

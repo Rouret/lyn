@@ -1,3 +1,7 @@
+---
+description: "The JSON error format, every error code, and how to send your own errors."
+---
+
 # Errors
 
 ## The error format

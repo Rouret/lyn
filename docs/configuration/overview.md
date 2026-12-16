@@ -1,3 +1,7 @@
+---
+description: "Every option of new Lyn(), on one page."
+---
+
 # Configuration
 
 Everything is configured in one object, passed to `new Lyn()`. Every option

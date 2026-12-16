@@ -1,3 +1,7 @@
+---
+description: "Limit how many requests each client may send, per IP or per key."
+---
+
 # Rate limiting
 
 Without a limit, one client can flood your API, or try thousands of

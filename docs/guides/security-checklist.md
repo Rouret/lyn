@@ -1,3 +1,7 @@
+---
+description: "What Lyn secures by default, and what is left to you before going live."
+---
+
 # Security checklist
 
 Lyn locks down a lot by default. Some things only you can do. Go through

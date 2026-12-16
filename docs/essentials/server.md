@@ -1,3 +1,7 @@
+---
+description: "Start and stop the server, choose who can reach it, set body and time limits, and run requests without a server."
+---
+
 # Server
 
 An app does nothing until you start it. This page covers `listen()`,

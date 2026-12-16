@@ -1,3 +1,7 @@
+---
+description: "What Lyn is, who it is for, what it includes and what it doesn't do yet."
+---
+
 # What is Lyn?
 
 Lyn is an all-in-one backend framework for [Bun](https://bun.sh): typed
@@ -37,6 +41,9 @@ for you so you can start writing routes right away.
 | **Checked configuration** | Environment variables are validated and typed when the app starts, not when they are first used. |
 | **Postgres built in** | Pass a Drizzle schema, get a typed `db` in every handler. |
 | **Auth built in** | Sign-up, sign-in and sessions, with `{ auth: true }` on the routes that need a user. |
+| **Typed responses** | A `response` schema types what a handler returns and strips the fields it doesn't list. |
+| **OpenAPI** | A document of your routes, and an interactive page to try them. |
+| **Safe defaults** | Security headers, `Host` check, body size limit, timeouts, CORS and rate limiting. |
 | **Logs** | One log line per request, with a request id, ready for production. |
 | **Tests without a server** | `app.handle(request)` runs a request through the app in memory. |
 
@@ -61,6 +68,19 @@ would break their types silently.
 - **No middlewares, route groups or plugins** for now.
 
 Each page ends with what is not supported yet on its topic.
+
+## With an AI assistant
+
+The documentation is published for language models too, following the
+[llms.txt](https://llmstxt.org) convention:
+
+- [`llms.txt`](https://rouret.github.io/lyn/llms.txt): an index of every
+  page, with a link to its Markdown source.
+- [`llms-full.txt`](https://rouret.github.io/lyn/llms-full.txt): every
+  page in one file.
+
+Give one of these URLs to your assistant, or add it to your editor's
+documentation sources, before asking it to write a Lyn app.
 
 ## Next steps
 

@@ -1,3 +1,7 @@
+---
+description: "Let browsers on other domains call your API, credentials and preflight included."
+---
+
 # CORS
 
 By default, a browser only lets a page call your API if the page is served

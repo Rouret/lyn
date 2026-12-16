@@ -1,3 +1,7 @@
+---
+description: "Split a growing app into files: routes, schemas, database and auth."
+---
+
 # Project structure
 
 A one-file app is fine for a prototype. As soon as it grows, split it like
