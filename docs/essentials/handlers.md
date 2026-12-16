@@ -27,6 +27,7 @@ A handler receives one context object and returns the response body.
 | `auth` | the better-auth instance | when [auth](../integrations/auth.md) is configured |
 | `user`, `session` | the signed-in user and session | on routes with [`auth`](../integrations/auth.md#protecting-routes) |
 | `organizationId` | the checked organization | on routes with a [permission guard](../integrations/auth.md#organizations) |
+| fields added by [middlewares](middleware.md) | what they return | on routes declared after `use()` |
 
 `body` and `query` don't exist without a schema: TypeScript
 won't let you use them. To read raw data instead, use `request`:

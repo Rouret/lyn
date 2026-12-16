@@ -57,8 +57,10 @@ import { createRouter, isUnderPrefix } from "#lyn/router";
 import { IMPLICIT_METHOD, type LynSupportedMethods } from "#lyn/http-method";
 import { forgetOnShutdownSignal, stopOnShutdownSignal } from "#lyn/shutdown";
 import type {
+  AnyMiddleware,
   AnyRoute,
   LynConfig,
+  Middleware,
   ParamsSchema,
   PotentialAnySchema,
   QuerySchema,
@@ -105,7 +107,14 @@ type AppContext<TSchema, TAuth, TGuard> = DatabaseContext<TSchema> &
   AuthContext<TAuth> &
   GuardContext<TAuth, TGuard>;
 
-type RouteMethod<TSelf, TSchema, TAuth> = <
+/** With auth configured, middlewares see the session on routes declaring `auth`, `null` elsewhere. */
+type MiddlewareAppContext<TSchema, TAuth> = DatabaseContext<TSchema> &
+  AuthContext<TAuth> &
+  ([TAuth] extends [LynAuthDefinition<any, any>] ? GuardContext<TAuth, "optional"> : {});
+
+type AddedContext<TAdded> = TAdded extends object ? TAdded : {};
+
+type RouteMethod<TSelf, TSchema, TAuth, TMiddlewareContext> = <
   const TPath extends string,
   TBodySchema extends PotentialAnySchema = undefined,
   TParamsSchema extends ParamsSchema = undefined,
@@ -114,11 +123,11 @@ type RouteMethod<TSelf, TSchema, TAuth> = <
   TResponseSchema extends PotentialAnySchema = undefined
 >(
   path: TPath,
-  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath, TResponseSchema>,
+  handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard> & TMiddlewareContext, TPath, TResponseSchema>,
   validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, TGuard, TPath, TResponseSchema>
 ) => TSelf;
 
-type BodilessRouteMethod<TSelf, TSchema, TAuth> = <
+type BodilessRouteMethod<TSelf, TSchema, TAuth, TMiddlewareContext> = <
   const TPath extends string,
   TParamsSchema extends ParamsSchema = undefined,
   TQuerySchema extends QuerySchema = undefined,
@@ -126,7 +135,7 @@ type BodilessRouteMethod<TSelf, TSchema, TAuth> = <
   TResponseSchema extends PotentialAnySchema = undefined
 >(
   path: TPath,
-  handler: RouteHandler<undefined, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard>, TPath, TResponseSchema>,
+  handler: RouteHandler<undefined, TParamsSchema, TQuerySchema, AppContext<TSchema, TAuth, TGuard> & TMiddlewareContext, TPath, TResponseSchema>,
   validation?: Validation<undefined, TParamsSchema, TQuerySchema, TGuard, TPath, TResponseSchema>
 ) => TSelf;
 
@@ -135,12 +144,14 @@ type AuthNeedsDatabase<TAuth> = [TAuth] extends [undefined] ? {} : { database: o
 class Lyn<
   TEnvConfig extends EnvConfig = {},
   TSchema extends DatabaseSchema | undefined = undefined,
-  TAuth extends LynAuthDefinition<any, any> | undefined = undefined
+  TAuth extends LynAuthDefinition<any, any> | undefined = undefined,
+  TMiddlewareContext extends object = {}
 > {
   private router = createRouter();
   private server: Server<unknown> | null = null;
   private baseUrl: string | null = null;
   private status: ServerStatus = "stopped";
+  private middlewares: readonly AnyMiddleware[] | undefined;
   private config: LynConfig<TEnvConfig, TSchema, TAuth>;
   private readonly features: (Feature & { name: string })[];
   private readonly reservedPrefixes: ReservedPrefix[];
@@ -226,23 +237,31 @@ class Lyn<
     return this.appContext.auth as AuthOf<TAuth>;
   }
 
-  readonly get: BodilessRouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+  readonly get: BodilessRouteMethod<this, TSchema, TAuth, TMiddlewareContext> = (path, handler, validation) =>
     this.register("GET", { path, handler, validation });
 
-  readonly post: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+  readonly post: RouteMethod<this, TSchema, TAuth, TMiddlewareContext> = (path, handler, validation) =>
     this.register("POST", { path, handler, validation });
 
-  readonly put: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+  readonly put: RouteMethod<this, TSchema, TAuth, TMiddlewareContext> = (path, handler, validation) =>
     this.register("PUT", { path, handler, validation });
 
-  readonly patch: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+  readonly patch: RouteMethod<this, TSchema, TAuth, TMiddlewareContext> = (path, handler, validation) =>
     this.register("PATCH", { path, handler, validation });
 
-  readonly delete: RouteMethod<this, TSchema, TAuth> = (path, handler, validation) =>
+  readonly delete: RouteMethod<this, TSchema, TAuth, TMiddlewareContext> = (path, handler, validation) =>
     this.register("DELETE", { path, handler, validation });
 
+  readonly use = <TAdded extends object | void = void>(
+    middleware: Middleware<MiddlewareAppContext<TSchema, TAuth> & TMiddlewareContext, TAdded>
+  ): Lyn<TEnvConfig, TSchema, TAuth, TMiddlewareContext & AddedContext<TAdded>> => {
+    // A new array each time, so every route keeps the list it was declared with.
+    this.middlewares = [...(this.middlewares ?? []), middleware];
+    return this as never;
+  };
+
   private register(method: LynSupportedMethods, route: Omit<AnyRoute, "method">): this {
-    this.addRoute({ ...route, method });
+    this.addRoute({ ...route, method, middlewares: this.middlewares });
     return this;
   }
 

@@ -14,7 +14,13 @@ import {
   REQUEST_ID_HEADER,
   type RequestLogger,
 } from "#lyn/request-log";
-import type { AnyRoute, RouteHandlerBodyResponse, SetDefinition } from "#lyn/types";
+import type {
+  AnyMiddleware,
+  AnyRoute,
+  RequestContext,
+  RouteHandlerBodyResponse,
+  SetDefinition,
+} from "#lyn/types";
 import { formatAllowHeader, IMPLICIT_METHOD } from "#lyn/http-method";
 import { readJsonBody } from "#lyn/body";
 import { LynConfigError } from "#lyn/config-error";
@@ -30,6 +36,7 @@ import type { ZodSafeParseResult } from "zod";
  Request -> handleRouteMatch -> 404 / 405 / OPTIONS ---------------------> Response
                     |                                                   ^
                     -> handleRequestLifecycle:                          |
+                         authenticate -> middlewares ---------------->  |
                          handleRequest -> handler -> handleResponse ----|
                            | (on error)                                 |
                            -> handleError ------------------------------
@@ -164,13 +171,24 @@ const handleRequestLifecycle = (
       { set, abort, appContext: context, client, authorize },
       maxBodyBytes
     );
+  const middlewares = route.middlewares;
+  const runRoute = middlewares
+    ? (context: Record<string, unknown>) =>
+        runMiddlewares(middlewares, context, {
+          request,
+          set,
+          abort,
+          client,
+          signedOut: guards && guard === undefined ? NO_SESSION : undefined,
+        }).then((result) => (result instanceof Response ? result : runRequest(result)))
+    : runRequest;
 
   try {
     const pendingBody =
       guard === undefined || !guards
-        ? runRequest(appContext)
+        ? runRoute(appContext)
         : guards.authenticate(request, guard, set).then((session) =>
-            runRequest({ ...appContext, ...session })
+            runRoute({ ...appContext, ...session })
           );
     if (!isPromiseLike(pendingBody)) return respond(pendingBody);
 
@@ -434,22 +452,53 @@ const runHandler = (
   }
 
   const callHandler = (context: Record<string, unknown>) =>
-    handler({
-      ...context,
-      request,
-      set,
-      get signal() {
-        return abort.signal;
-      },
-      get ip() {
-        return client.ip;
-      },
-      ...validatedInput,
-    });
+    handler(withRequest(context, request, set, abort, client, validatedInput));
 
   const pendingGrant = authorize?.({ ...appContext, ...validatedInput });
   if (!pendingGrant) return callHandler(appContext);
   return pendingGrant.then((granted) => callHandler({ ...appContext, ...granted }));
+};
+
+// `signal` and `ip` stay getters: the signal is built, and the IP resolved, only when read.
+const withRequest = (
+  context: Record<string, unknown>,
+  request: Request,
+  set: SetDefinition,
+  abort: RequestAbort,
+  client: ClientInfo,
+  validatedInput?: ValidatedInput
+): RequestContext & Record<string, unknown> => ({
+  ...context,
+  request,
+  set,
+  get signal() {
+    return abort.signal;
+  },
+  get ip() {
+    return client.ip;
+  },
+  ...validatedInput,
+});
+
+const NO_SESSION = { user: null, session: null } as const;
+
+type MiddlewareInput = Pick<HandlerInput, "set" | "abort" | "client"> & {
+  request: Request;
+  signedOut: typeof NO_SESSION | undefined;
+};
+
+const runMiddlewares = async (
+  middlewares: readonly AnyMiddleware[],
+  context: Record<string, unknown>,
+  { request, set, abort, client, signedOut }: MiddlewareInput
+): Promise<Record<string, unknown> | Response> => {
+  let extended = context;
+  for (const middleware of middlewares) {
+    const added = await middleware(withRequest({ ...signedOut, ...extended }, request, set, abort, client));
+    if (added instanceof Response) return added;
+    if (added) extended = { ...extended, ...added };
+  }
+  return extended;
 };
 
 export const pathnameOf = (url: string): string => {
