@@ -1,3 +1,7 @@
+---
+description: "app.use(): run code before the handlers, add typed fields to their context, or answer the request early."
+---
+
 # Middleware
 
 A middleware runs before the handlers of the routes declared after it. It
