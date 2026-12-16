@@ -252,11 +252,7 @@ class Lyn<
   readonly delete: RouteMethod<this, TSchema, TAuth, TMiddlewareContext> = (path, handler, validation) =>
     this.register("DELETE", { path, handler, validation });
 
-  /**
-   * Adds a middleware to the routes declared after this call. The object it
-   * returns is merged into their context, a `Response` answers the request.
-   */
-  readonly use = <TAdded extends Record<string, unknown> | void = void>(
+  readonly use = <TAdded extends object | void = void>(
     middleware: Middleware<MiddlewareAppContext<TSchema, TAuth> & TMiddlewareContext, TAdded>
   ): Lyn<TEnvConfig, TSchema, TAuth, TMiddlewareContext & AddedContext<TAdded>> => {
     // A new array each time, so every route keeps the list it was declared with.

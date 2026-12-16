@@ -30,6 +30,18 @@ new Lyn()
 Scope follows declaration order: a `use()` placed after a route does not
 apply to it.
 
+Chain `use()` with the routes, or keep the app it returns: its fields are
+only typed there. A route declared on the original variable still runs the
+middleware, but its handler doesn't see the fields:
+
+```ts
+const app = new Lyn();
+const withTenant = app.use(() => ({ tenant: "public" }));
+
+withTenant.get("/a", ({ tenant }) => tenant); // typed
+app.get("/b", ({ tenant }) => tenant); // runs the middleware, but a type error
+```
+
 ## Several middlewares
 
 Middlewares run in `use()` order, one after the other. Each one may be
@@ -59,7 +71,9 @@ new Lyn({ database: { schema } })
 | fields of earlier middlewares | always |
 
 `body`, `params` and `query` are not there yet: a middleware runs before
-validation.
+validation. Don't read the request body in a middleware
+(`request.json()`, `request.text()`): validation reads it afterwards and
+would find it consumed. Read headers, the URL or cookies instead.
 
 `set` is the handler's own: a status or header written by a middleware
 applies to the response.

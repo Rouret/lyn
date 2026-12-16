@@ -163,22 +163,24 @@ const handleRequestLifecycle = (
     guard !== undefined && authorizeGuard
       ? (context: Record<string, unknown>) => authorizeGuard(request, guard, context)
       : undefined;
-  const requestInput = { set, abort, client };
   const runRequest = (context: Record<string, unknown>) =>
     handleRequest(
       request,
       params,
       route,
-      { ...requestInput, appContext: context, authorize },
+      { set, abort, appContext: context, client, authorize },
       maxBodyBytes
     );
   const middlewares = route.middlewares;
-  const signedOut = guards && guard === undefined ? NO_SESSION : undefined;
   const runRoute = middlewares
     ? (context: Record<string, unknown>) =>
-        runMiddlewares(middlewares, context, signedOut, request, requestInput).then((result) =>
-          result instanceof Response ? result : runRequest(result)
-        )
+        runMiddlewares(middlewares, context, {
+          request,
+          set,
+          abort,
+          client,
+          signedOut: guards && guard === undefined ? NO_SESSION : undefined,
+        }).then((result) => (result instanceof Response ? result : runRequest(result)))
     : runRequest;
 
   try {
@@ -403,14 +405,11 @@ const dataOrThrow = <T>(result: ZodSafeParseResult<T>): T => {
   return result.data;
 };
 
-type RequestInput = {
+type HandlerInput = {
   set: SetDefinition;
   abort: RequestAbort;
-  client: ClientInfo;
-};
-
-type HandlerInput = RequestInput & {
   appContext: Record<string, unknown>;
+  client: ClientInfo;
   /** Guard checks on the validated context; `undefined` from it means granted with nothing to add. */
   authorize: ((context: Record<string, unknown>) => Promise<Record<string, unknown>> | undefined) | undefined;
 };
@@ -438,7 +437,7 @@ const runHandler = (
   request: Request,
   params: Record<string, string>,
   { handler, validation }: AnyRoute,
-  { appContext, authorize, ...requestInput }: HandlerInput,
+  { set, abort, appContext, client, authorize }: HandlerInput,
   validatedInput: ValidatedInput
 ): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
   validatedInput.params = validation?.params
@@ -453,7 +452,7 @@ const runHandler = (
   }
 
   const callHandler = (context: Record<string, unknown>) =>
-    handler(withRequest(context, request, requestInput, validatedInput));
+    handler(withRequest(context, request, set, abort, client, validatedInput));
 
   const pendingGrant = authorize?.({ ...appContext, ...validatedInput });
   if (!pendingGrant) return callHandler(appContext);
@@ -464,7 +463,9 @@ const runHandler = (
 const withRequest = (
   context: Record<string, unknown>,
   request: Request,
-  { set, abort, client }: RequestInput,
+  set: SetDefinition,
+  abort: RequestAbort,
+  client: ClientInfo,
   validatedInput?: ValidatedInput
 ): RequestContext & Record<string, unknown> => ({
   ...context,
@@ -481,17 +482,19 @@ const withRequest = (
 
 const NO_SESSION = { user: null, session: null } as const;
 
-/** Resolves to the context extended by each middleware, or to the first `Response` one returns. */
+type MiddlewareInput = Pick<HandlerInput, "set" | "abort" | "client"> & {
+  request: Request;
+  signedOut: typeof NO_SESSION | undefined;
+};
+
 const runMiddlewares = async (
   middlewares: readonly AnyMiddleware[],
   context: Record<string, unknown>,
-  signedOut: typeof NO_SESSION | undefined,
-  request: Request,
-  requestInput: RequestInput
+  { request, set, abort, client, signedOut }: MiddlewareInput
 ): Promise<Record<string, unknown> | Response> => {
   let extended = context;
   for (const middleware of middlewares) {
-    const added = await middleware(withRequest({ ...signedOut, ...extended }, request, requestInput));
+    const added = await middleware(withRequest({ ...signedOut, ...extended }, request, set, abort, client));
     if (added instanceof Response) return added;
     if (added) extended = { ...extended, ...added };
   }
