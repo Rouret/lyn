@@ -56,12 +56,17 @@ app.post(path, handler, validation?)
 app.put(path, handler, validation?)
 app.patch(path, handler, validation?)
 app.delete(path, handler, validation?)
+app.use(middleware)
 ```
 
 Each returns the app, for chaining. `validation` is
 `{ body?, params?, query?, auth?, response? }`, with no `body` on `get`. `auth` is
 `true`, `"optional"`, `{ role }` or `{ permission, organization }`, see [Protecting routes](../integrations/auth.md#protecting-routes).
 See [Routing](../essentials/routing.md) and [Validation](../essentials/validation.md).
+
+`use` adds a middleware to the routes declared after it: the object it
+returns is merged into their context, a `Response` answers the request.
+See [Middleware](../essentials/middleware.md).
 
 ## Handler context
 
@@ -78,6 +83,7 @@ See [Routing](../essentials/routing.md) and [Validation](../essentials/validatio
 | `auth` | better-auth instance, when auth is configured |
 | `user`, `session` | Signed-in user and session, on routes with `auth` |
 | `organizationId` | Checked organization id, on routes with a permission guard |
+| Middleware fields | What the middlewares declared before the route return |
 
 See [Handlers](../essentials/handlers.md).
 

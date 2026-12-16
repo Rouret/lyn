@@ -192,20 +192,34 @@ export type Context<
 > = BodyContext<TBodySchema> &
   QueryContext<TQuerySchema> &
   ParamsContext<TParamsSchema, TPath> &
-  TAppContext & {
-    request: Request;
-    set: SetDefinition;
-    /**
-     * Aborted when the request times out or the client disconnects. Pass it
-     * to `fetch` or check `signal.aborted` to stop work nobody will receive.
-     */
-    signal: AbortSignal;
-    /**
-     * Client IP, from `server.clientIp`. `undefined` when `handle()` runs
-     * without `{ ip }`.
-     */
-    ip: string | undefined;
-  };
+  TAppContext &
+  RequestContext;
+
+/** What every handler and middleware receives about the request. */
+export type RequestContext = {
+  request: Request;
+  set: SetDefinition;
+  /**
+   * Aborted when the request times out or the client disconnects. Pass it
+   * to `fetch` or check `signal.aborted` to stop work nobody will receive.
+   */
+  signal: AbortSignal;
+  /**
+   * Client IP, from `server.clientIp`. `undefined` when `handle()` runs
+   * without `{ ip }`.
+   */
+  ip: string | undefined;
+};
+
+/**
+ * Runs before validation on the routes declared after it. A returned object
+ * is merged into their context, a returned `Response` answers the request.
+ */
+export type Middleware<TContext, TAdded> = (
+  ctx: TContext & RequestContext
+) => TAdded | Response | Promise<TAdded | Response>;
+
+export type AnyMiddleware = Middleware<any, unknown>;
 
 export type Validation<
   TBodySchema extends PotentialAnySchema = undefined,
@@ -232,7 +246,7 @@ export type Validation<
    */
   response?: TResponseSchema;
 };
-export type RouteHandlerBodyResponse = string | object | null | void;
+export type RouteHandlerBodyResponse = string | number | boolean | object | null | void;
 
 type ValidatedResponse<TSchema extends AnySchema> = z.input<TSchema> | Response;
 
@@ -265,6 +279,8 @@ export type Route<
   handler: RouteHandler<TBodySchema, TParamsSchema, TQuerySchema, TAppContext, TPath, TResponseSchema>;
   validation?: Validation<TBodySchema, TParamsSchema, TQuerySchema, AuthGuard | undefined, TPath, TResponseSchema>;
   method: LynSupportedMethods;
+  /** The app's middlewares when the route was declared; feature routes have none. */
+  middlewares?: readonly AnyMiddleware[];
 };
 
 export type AnyRoute = Route<any, any, any, any, any, any>;

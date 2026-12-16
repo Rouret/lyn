@@ -130,8 +130,8 @@ src/
                runWithRequestLog / currentRequestLog (AsyncLocalStorage set by handle(), used by query logs)
   shutdown.ts  one shared SIGINT/SIGTERM listener: stops every running app, then re-raises the signal
   host.ts      Host header allowlist checked while listen() is serving
-  request.ts   Route match → 404/405/OPTIONS, or lifecycle: validation → handler → response / error
-  types.ts     All public & internal types (Context, Validation, RouteHandler, LynConfig…)
+  request.ts   Route match → 404/405/OPTIONS, or lifecycle: authenticate → middlewares → validation → handler → response / error
+  types.ts     All public & internal types (Context, RequestContext, Middleware, Validation, RouteHandler, LynConfig…)
   env.ts       Env-var schema → parsed values, throws LynEnvError on invalid/missing
   error.ts     LynError + concrete errors (VALIDATION, NO_BODY, INVALID_JSON, UNSUPPORTED_MEDIA_TYPE, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, TOO_MANY_REQUESTS, INTERNAL_SERVER_ERROR)
   logger.ts    one pino root `logger` (exported) + `internalLogger` child (msgPrefix "[Lyn] ");
@@ -166,13 +166,16 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
   router and return `this`. They are readonly instance fields typed
   `RouteMethod` (`BodilessRouteMethod` for `get`, which has no body generic),
   all calling the private `register(method, route)`: not prototype methods,
-  so a subclass cannot override them. A user GET route is also added to the
+  so a subclass cannot override them. `use(middleware)` is a field too: it
+  replaces `this.middlewares` with a new array, and `register` stores the
+  current array on the route (`route.middlewares`), so a route runs the
+  middlewares declared before it only. Feature routes have none. A user GET route is also added to the
   router under `HEAD`; feature routes are not, so HEAD on them is a 405.
 - `handle(request, { ip? })` is the single entry point (`dispatch(request, { ip })`;
   `listen()` calls `dispatch` with a lazy `ip` getter that runs the
   `server.clientIp` resolver, so `server.requestIP` only runs when something
   reads it). `ctx.ip` and the rate limit default key read that `ip`. `dispatch` returns a `Response` directly when
-  nothing awaits (sync handler, no `onRequest`), a promise otherwise; `handle()`
+  nothing awaits (sync handler, no `onRequest`, no middleware), a promise otherwise; `handle()`
   always returns a promise. Steps: request id + request logger
   (`createRequestLogger`: the pino child is created on the first line; `logRequest`
   returns early when its level is off) →
@@ -253,7 +256,12 @@ handleRequestLifecycle
        params → parseParams: coerce per field, safeParse                       → VALIDATION
        query  → parseQuery: coerce per field, safeParse (empty query allowed)  → VALIDATION
        auth   → only when validation.auth is set: feature.authenticate BEFORE body/params/query (401 / 403 CSRF),
-                its context (user, session) merged into the handler's; feature.authorize then runs AFTER validation
+                its context (user, session) merged into the handler's;
+       middlewares → only when route.middlewares is set (no promise otherwise): runMiddlewares, after authenticate
+                and before body/params/query, awaited in order; each sees request/set/signal/ip, the context so far
+                and, with auth configured on a route without auth, user/session null (the handler doesn't get those);
+                a returned object is merged into the context, a returned Response goes to respond() and skips the rest;
+                a throw is a handler throw. Inside the request timeout. feature.authorize then runs AFTER validation
                 with { ...appContext, ...validatedInput }: auth returns undefined for true / "optional" (nothing to check),
                 and checks { role } / { permission } guards (403, or 404 for non-members), adding organizationId
        return handler(context)   (408 after server.requestTimeoutMs, default 30s, which also aborts ctx.signal;
@@ -479,6 +487,13 @@ non-literal `string` path gives `Record<string, string>` and no check.
 `TResponseSchema` is inferred from `validation.response` (the handler is context-sensitive, so
 `z.input` in its return type is not an inference site): `HandlerResponse` is
 `z.input<T> | Response`, maybe in a promise, else `RouteHandlerBodyResponse`.
+
+`use()` returns `Lyn<…, TMiddlewareContext & Added>`: the fourth generic
+(`{}` by default) is intersected with each route's `AppContext`, so only
+routes chained after `use()` see the fields (`this` is the new type). A
+middleware's ctx is `MiddlewareAppContext` (`db`, `auth`, and with auth
+`GuardContext<TAuth, "optional">`) & `TMiddlewareContext` & `RequestContext`;
+`void`, `undefined` or a `Response` add nothing.
 
 `Lyn<TEnvConfig, TSchema>`: `TSchema` is inferred from
 `database.schema` (default `undefined`); route methods pass

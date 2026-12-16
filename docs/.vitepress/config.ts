@@ -19,6 +19,7 @@ const sidebar = [
     items: [
       { text: "Routing", link: "/essentials/routing" },
       { text: "Handlers", link: "/essentials/handlers" },
+      { text: "Middleware", link: "/essentials/middleware" },
       { text: "Validation", link: "/essentials/validation" },
       { text: "Errors", link: "/essentials/errors" },
       { text: "Server", link: "/essentials/server" },
