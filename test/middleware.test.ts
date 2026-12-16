@@ -45,12 +45,12 @@ describe("middleware", () => {
         seen = true;
         return undefined;
       })
-      .get("/", (context) => Object.keys(context).includes("tenant"));
+      .get("/", (context) => ({ hasTenant: Object.keys(context).includes("tenant") }));
 
     const response = await createTestClient(app).get("/");
 
     expect(seen).toBe(true);
-    expect(await response.json()).toBe(false);
+    expect(await response.json()).toEqual({ hasTenant: false });
   });
 
   it("[MIDDLEWARE/AC-1] returns the app so routes and middlewares chain", () => {
