@@ -65,7 +65,7 @@ would break their types silently.
 ## What it doesn't do (yet)
 
 - **Bun only.** Lyn does not run on Node.js or Deno.
-- **No middlewares, route groups or plugins** for now.
+- **No route groups or plugins** for now.
 
 Each page ends with what is not supported yet on its topic.
 

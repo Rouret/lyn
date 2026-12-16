@@ -135,5 +135,5 @@ Routes answer once the app is started with `listen()`, or through
 
 ::: info Not supported yet
 - Other methods than `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` and `OPTIONS`.
-- Route groups, prefixes, middlewares and plugins.
+- Route groups, prefixes and plugins. Shared logic goes in a [middleware](middleware.md).
 :::

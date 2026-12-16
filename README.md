@@ -1,7 +1,13 @@
 <h1 align="center">Lyn</h1>
 
 <p align="center">
-  <b>The batteries-included backend for Bun: routes, Postgres and auth in one install.</b>
+  <b>The Bun backend that comes already wired.</b><br />
+  Postgres, migrations, auth, validation and OpenAPI are built in and preconfigured.<br />
+  Pass your schema, write your routes: there is no ORM, auth library or middleware to set up.
+</p>
+
+<p align="center">
+  🐘 Postgres + Drizzle&nbsp;&nbsp; 🔐 Auth&nbsp;&nbsp; 🧩 Zod validation&nbsp;&nbsp; 📖 OpenAPI&nbsp;&nbsp; 🛡️ Security defaults&nbsp;&nbsp; 📝 Logs
 </p>
 
 <p align="center">
@@ -22,23 +28,31 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-Lyn is an all-in-one backend framework for [Bun](https://bun.sh): typed
-routes, validation, Postgres, migrations and auth, already wired
-together. One `bun add`, no stack to assemble.
-
-It is made for proofs of concept, solo developers and agencies: a working,
-safe API quickly, without assembling a stack first.
-
 ```ts
-import { Lyn, z } from "@rouret/lyn";
+import { Lyn } from "@rouret/lyn";
+import { defineAuth } from "@rouret/lyn/auth";
+import * as schema from "./db/schema";
 
-await new Lyn()
-  .get("/", () => "Hello World")
-  .post("/users", ({ body }) => ({ hello: body.name }), {
-    body: z.object({ name: z.string() }),
-  })
+await new Lyn({ database: { schema }, auth: defineAuth({ emailAndPassword: true }) })
+  .get("/me/posts", ({ db, user }) =>
+    db.query.posts.findMany({ where: (post, { eq }) => eq(post.authorId, user.id) }),
+    { auth: true })
   .listen(3000);
 ```
+
+That is a running API with a connection pool, sign-up and sign-in
+routes, sessions, a typed `db` and a typed `user`. Elsewhere, each of
+those is a library to pick, install and wire.
+
+| With most frameworks | With Lyn |
+| --- | --- |
+| Pick an ORM and a driver, create a pool, share it with handlers | `database: { schema }`, then `db` in every handler |
+| Pick an auth library, create its tables, write a guard | `auth: defineAuth(…)`, `lyn auth generate`, `{ auth: true }` |
+| Write validation middleware, type the request by hand | Zod schemas, types inferred |
+| Write an error handler, CORS, rate limit, security headers | One option each, safe by default |
+
+Made for proofs of concept, solo developers and agencies: a working,
+safe API quickly, without assembling a stack first.
 
 ## Contents
 
@@ -130,6 +144,8 @@ empty folder to sign-up, sign-in and a protected route.
 | 🌐 **CORS and rate limiting** | One option each, preflight included, configurable per environment. |
 | 📖 **OpenAPI** | An OpenAPI 3.1 document of your routes, and an interactive page to try them with `openapi.ui`. |
 | ⚙️ **Checked configuration** | Environment variables are validated and typed at startup, with defaults. |
+| 🔗 **Middleware** | `app.use(ctx => ({ … }))` adds typed fields to the context of the routes after it, or answers early. |
+| 🚨 **Business errors** | `throw ErrorBuilder.notFound("POST_NOT_FOUND", "Post not found").build()` answers in the same JSON format. |
 | 📝 **Logs** | One line per request with a request id, JSON in production. |
 | 🧪 **Tests without a server** | `app.handle(request)` runs a request in memory. |
 | ⚡ **Fast** | Around a microsecond of framework work per request. See [Performance](https://rouret.github.io/lyn/guides/performance). |
@@ -147,7 +163,7 @@ Give your assistant one of these URLs before asking it to write a Lyn app:
 | Topic | Pages |
 | --- | --- |
 | Introduction | [What is Lyn?](https://rouret.github.io/lyn/guide/introduction), [Getting started](https://rouret.github.io/lyn/guide/getting-started), [Project structure](https://rouret.github.io/lyn/guide/project-structure) |
-| Essentials | [Routing](https://rouret.github.io/lyn/essentials/routing), [Handlers](https://rouret.github.io/lyn/essentials/handlers), [Validation](https://rouret.github.io/lyn/essentials/validation), [Errors](https://rouret.github.io/lyn/essentials/errors), [Server](https://rouret.github.io/lyn/essentials/server) |
+| Essentials | [Routing](https://rouret.github.io/lyn/essentials/routing), [Handlers](https://rouret.github.io/lyn/essentials/handlers), [Validation](https://rouret.github.io/lyn/essentials/validation), [Middleware](https://rouret.github.io/lyn/essentials/middleware), [Errors](https://rouret.github.io/lyn/essentials/errors), [Server](https://rouret.github.io/lyn/essentials/server) |
 | Configuration | [Overview](https://rouret.github.io/lyn/configuration/overview), [Environment variables](https://rouret.github.io/lyn/configuration/environment-variables), [CORS](https://rouret.github.io/lyn/configuration/cors), [Rate limiting](https://rouret.github.io/lyn/configuration/rate-limiting), [Logging](https://rouret.github.io/lyn/configuration/logging) |
 | Integrations | [Database](https://rouret.github.io/lyn/integrations/database), [Migrations](https://rouret.github.io/lyn/integrations/migrations), [Authentication](https://rouret.github.io/lyn/integrations/auth), [OpenAPI](https://rouret.github.io/lyn/integrations/openapi) |
 | Guides | [User accounts in five minutes](https://rouret.github.io/lyn/guides/user-accounts), [Best practices](https://rouret.github.io/lyn/guides/best-practices), [Security checklist](https://rouret.github.io/lyn/guides/security-checklist), [Testing](https://rouret.github.io/lyn/guides/testing), [Performance](https://rouret.github.io/lyn/guides/performance), [Production](https://rouret.github.io/lyn/guides/production) |
@@ -174,6 +190,8 @@ users, validation, transactions, CORS and tests.
 - [x] Authorization: roles, organizations and permissions, API keys
 - [x] OpenAPI and a documentation page
 - [x] Typed responses
+- [x] Middleware with a typed context
+- [x] Business errors with `ErrorBuilder`
 - [x] Documentation and llms.txt
 - [x] Example project
 - [x] Publish to npm
@@ -183,7 +201,6 @@ users, validation, transactions, CORS and tests.
 **Next**
 
 - [ ] Configuration
-- [ ] Custom middleware
 - [ ] Cloudflare Workers
 - [ ] Testing
 - [ ] Cron

@@ -1,7 +1,7 @@
 {
   "name": "@rouret/lyn",
   "version": "1.0.2",
-  "description": "The batteries-included backend for Bun: routes, Postgres and auth in one install.",
+  "description": "The Bun backend that comes already wired: Postgres, auth, validation and OpenAPI built in and preconfigured.",
   "type": "module",
   "exports": {
     ".": {

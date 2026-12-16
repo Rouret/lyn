@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Lyn
-  text: API, database and auth. One install.
-  tagline: A Bun backend that comes already wired. No ORM to set up, no pool to create, no middleware to glue. Install it and write your routes.
+  text: The Bun backend that comes already wired.
+  tagline: Postgres, migrations, auth, validation and OpenAPI are built in and preconfigured. Pass your schema, write your routes. No ORM, auth library or middleware to set up.
   actions:
     - theme: brand
       text: Get started
