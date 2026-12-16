@@ -363,6 +363,8 @@ it("[ERRORS/AC-7] build only exists once code, status and message are set", () =
   error.code = "OTHER";
   // @ts-expect-error status is readonly
   error.status = 200;
+  // @ts-expect-error headers is readonly
+  error.headers = new Headers();
 
   expect({ code, status, headers: headers instanceof Headers }).toEqual({ code: "POST_NOT_FOUND", status: 404, headers: true });
 });
