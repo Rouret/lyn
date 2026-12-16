@@ -142,6 +142,41 @@ describe("Body parsing", () => {
     });
   });
 
+  it("returns 413 when the body is longer than its declared Content-Length", async () => {
+    const app = new Lyn({ ...TEST_LYN_CONFIG, server: { maxBodyBytes: 8 } }).post(
+      "/users",
+      ({ body }) => body,
+      { body: z.object({ name: z.string() }) }
+    );
+    const response = await app.handle(
+      new Request("http://lyn.test/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Content-Length": "4" },
+        body: JSON.stringify({ name: "Ada Lovelace" }),
+      })
+    );
+
+    expect(response.status).toBe(413);
+    expect(await errorCode(response)).toBe("PAYLOAD_TOO_LARGE");
+  });
+
+  it("reads a body with a declared Content-Length", async () => {
+    const raw = JSON.stringify({ name: "Ada é" });
+    const response = await userApp().handle(
+      new Request("http://lyn.test/users", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": String(new TextEncoder().encode(raw).byteLength),
+        },
+        body: raw,
+      })
+    );
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ name: "Ada é" });
+  });
+
   it("returns 413 when the streamed body exceeds the limit", async () => {
     const app = new Lyn({ ...TEST_LYN_CONFIG, server: { maxBodyBytes: 8 } }).post(
       "/users",
