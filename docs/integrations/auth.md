@@ -1,3 +1,7 @@
+---
+description: "Sign-up, sign-in, sessions, social sign-in, passkeys, roles, organizations and API keys with better-auth."
+---
+
 # Authentication
 
 Lyn ships sign-up, sign-in and sessions, powered by
@@ -34,6 +38,11 @@ await new Lyn({
   .get("/feed", ({ user }) => listFeed(user?.id), { auth: "optional" })
   .listen(3000);
 ```
+
+::: tip New to auth in Lyn?
+[User accounts in five minutes](../guides/user-accounts.md) goes from an
+empty folder to sign-up, sign-in and a protected route.
+:::
 
 Everything better-auth needs is installed with Lyn: don't add
 `better-auth` to your project, import it through `@rouret/lyn/auth`.

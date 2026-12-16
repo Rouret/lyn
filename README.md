@@ -7,14 +7,18 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@rouret/lyn"><img src="https://img.shields.io/npm/v/@rouret/lyn?color=cb3837&logo=npm" alt="npm version" /></a>
   <a href="https://github.com/Rouret/lyn/actions/workflows/ci.yml"><img src="https://github.com/Rouret/lyn/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://rouret.github.io/lyn/"><img src="https://img.shields.io/badge/docs-rouret.github.io%2Flyn-646cff?logo=vitepress&logoColor=white" alt="Documentation" /></a>
   <a href="https://bun.sh"><img src="https://img.shields.io/badge/bun-%3E%3D1.3.6-f9f1e1?logo=bun" alt="Bun >= 1.3.6" /></a>
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" alt="TypeScript strict" />
+  <a href="https://rouret.github.io/lyn/llms.txt"><img src="https://img.shields.io/badge/llms.txt-available-10a37f" alt="llms.txt" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/@rouret/lyn" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-  <a href="https://rouret.github.io/lyn/">Documentation</a> ·
-  <a href="https://rouret.github.io/lyn/guide/getting-started">Getting started</a> ·
-  <a href="examples/feedback-board">Example</a> ·
+  <a href="https://rouret.github.io/lyn/">Documentation</a> |
+  <a href="https://rouret.github.io/lyn/guide/getting-started">Getting started</a> |
+  <a href="https://rouret.github.io/lyn/guides/user-accounts">User accounts in 5 minutes</a> |
+  <a href="examples/feedback-board">Example</a> |
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
@@ -25,13 +29,35 @@ together. One `bun add`, no stack to assemble.
 It is made for proofs of concept, solo developers and agencies: a working,
 safe API quickly, without assembling a stack first.
 
+```ts
+import { Lyn, z } from "@rouret/lyn";
+
+await new Lyn()
+  .get("/", () => "Hello World")
+  .post("/users", ({ body }) => ({ hello: body.name }), {
+    body: z.object({ name: z.string() }),
+  })
+  .listen(3000);
+```
+
+## Contents
+
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [With an AI assistant](#with-an-ai-assistant)
+- [Documentation](#documentation)
+- [Example](#example)
+- [Roadmap](#roadmap)
+
 ## Installation
 
 ```sh
 bun add @rouret/lyn
 ```
 
-Lyn runs on Bun only (`>= 1.3.6`) and needs TypeScript `>= 5.9`.
+Lyn runs on Bun only (`>= 1.3.6`) and needs TypeScript `>= 5.9`. Drizzle,
+better-auth, Zod and pino come with it: there is nothing else to install.
 
 ## Quick start
 
@@ -89,30 +115,42 @@ caught before any query runs.
 
 <img src="terminal.png" alt="Lyn running in a terminal" />
 
-Next steps are in [Getting started](https://rouret.github.io/lyn/guide/getting-started).
+Add accounts with one more file: [User accounts in five
+minutes](https://rouret.github.io/lyn/guides/user-accounts) goes from an
+empty folder to sign-up, sign-in and a protected route.
 
 ## Features
 
-- **Postgres built in**: pass a Drizzle schema, get a typed `db` in every handler.
-- **Migrations**: `lyn db generate` and `lyn db migrate`, or `migrateOnStart`.
-- **Auth built in**: sign-up, sign-in and sessions with better-auth; `{ auth: true }` protects a route.
-- **Typed handlers**: `body`, `params` and `query` are typed from your Zod schemas.
-- **Validation**: invalid requests get a `400` before your handler runs.
-- **One error format**: every error has the same JSON shape, and internal details never leak.
-- **Checked configuration**: environment variables are validated and typed at startup.
-- **CORS**: one option, preflight included.
-- **Logs**: one line per request with a request id, JSON in production.
-- **Tests without a server**: `app.handle(request)` runs a request in memory.
+| | |
+| --- | --- |
+| 🐘 **Postgres built in** | Pass a Drizzle schema, get a typed `db` in every handler. Migrations with `lyn db generate` and `lyn db migrate`, or `migrateOnStart`. |
+| 🔐 **Auth built in** | better-auth with safe defaults: email and password, social sign-in, magic links, codes, two-factor, passkeys, roles, organizations, API keys. `{ auth: true }` protects a route. |
+| 🧩 **Typed from your schemas** | `body`, `params` and `query` are validated and typed from Zod schemas. A `response` schema types the result and strips the fields it doesn't list. |
+| 🛡️ **Safe by default** | One JSON error format that never leaks internals, security headers, `Host` check, body size limit, timeouts. |
+| 🌐 **CORS and rate limiting** | One option each, preflight included, configurable per environment. |
+| 📖 **OpenAPI** | An OpenAPI 3.1 document of your routes, and an interactive page to try them with `openapi.ui`. |
+| ⚙️ **Checked configuration** | Environment variables are validated and typed at startup, with defaults. |
+| 📝 **Logs** | One line per request with a request id, JSON in production. |
+| 🧪 **Tests without a server** | `app.handle(request)` runs a request in memory. |
+| ⚡ **Fast** | Around a microsecond of framework work per request. See [Performance](https://rouret.github.io/lyn/guides/performance). |
+
+## With an AI assistant
+
+The documentation follows the [llms.txt](https://llmstxt.org) convention.
+Give your assistant one of these URLs before asking it to write a Lyn app:
+
+- [`llms.txt`](https://rouret.github.io/lyn/llms.txt): an index of every page, linked to its Markdown source.
+- [`llms-full.txt`](https://rouret.github.io/lyn/llms-full.txt): the whole documentation in one file.
 
 ## Documentation
 
-| Topic | Page |
+| Topic | Pages |
 | --- | --- |
-| Introduction | [Why Lyn](https://rouret.github.io/lyn/guide/introduction) |
-| Essentials | [Routing](https://rouret.github.io/lyn/essentials/routing) · [Handlers](https://rouret.github.io/lyn/essentials/handlers) · [Validation](https://rouret.github.io/lyn/essentials/validation) · [Errors](https://rouret.github.io/lyn/essentials/errors) |
-| Configuration | [Overview](https://rouret.github.io/lyn/configuration/overview) · [Environment variables](https://rouret.github.io/lyn/configuration/environment-variables) · [CORS](https://rouret.github.io/lyn/configuration/cors) · [Logging](https://rouret.github.io/lyn/configuration/logging) |
-| Database | [Postgres with Drizzle](https://rouret.github.io/lyn/integrations/database) · [Authentication](https://rouret.github.io/lyn/integrations/auth) |
-| Guides | [Testing](https://rouret.github.io/lyn/guides/testing) |
+| Introduction | [What is Lyn?](https://rouret.github.io/lyn/guide/introduction), [Getting started](https://rouret.github.io/lyn/guide/getting-started), [Project structure](https://rouret.github.io/lyn/guide/project-structure) |
+| Essentials | [Routing](https://rouret.github.io/lyn/essentials/routing), [Handlers](https://rouret.github.io/lyn/essentials/handlers), [Validation](https://rouret.github.io/lyn/essentials/validation), [Errors](https://rouret.github.io/lyn/essentials/errors), [Server](https://rouret.github.io/lyn/essentials/server) |
+| Configuration | [Overview](https://rouret.github.io/lyn/configuration/overview), [Environment variables](https://rouret.github.io/lyn/configuration/environment-variables), [CORS](https://rouret.github.io/lyn/configuration/cors), [Rate limiting](https://rouret.github.io/lyn/configuration/rate-limiting), [Logging](https://rouret.github.io/lyn/configuration/logging) |
+| Integrations | [Database](https://rouret.github.io/lyn/integrations/database), [Migrations](https://rouret.github.io/lyn/integrations/migrations), [Authentication](https://rouret.github.io/lyn/integrations/auth), [OpenAPI](https://rouret.github.io/lyn/integrations/openapi) |
+| Guides | [User accounts in five minutes](https://rouret.github.io/lyn/guides/user-accounts), [Best practices](https://rouret.github.io/lyn/guides/best-practices), [Security checklist](https://rouret.github.io/lyn/guides/security-checklist), [Testing](https://rouret.github.io/lyn/guides/testing), [Performance](https://rouret.github.io/lyn/guides/performance), [Production](https://rouret.github.io/lyn/guides/production) |
 | Reference | [API](https://rouret.github.io/lyn/reference/api) |
 
 ## Example
@@ -123,29 +161,34 @@ users, validation, transactions, CORS and tests.
 
 ## Roadmap
 
+**Done**
+
 - [x] Routing, validation, errors
 - [x] Environment variables
 - [x] Logging
 - [x] CORS
+- [x] Rate limit
 - [x] Postgres with Drizzle
-- [x] Documentation
 - [x] CLI and migrations
+- [x] Authentication: email and password, social, magic links, codes, two-factor, passkeys
+- [x] Authorization: roles, organizations and permissions, API keys
+- [x] OpenAPI and a documentation page
+- [x] Typed responses
+- [x] Documentation and llms.txt
 - [x] Example project
 - [x] Publish to npm
-- [x] Perf
-- [x] Benchmarking
-- [x] Rate limit
+- [x] Performance and benchmarking
+- [x] [Security checklist](https://rouret.github.io/lyn/guides/security-checklist)
+
+**Next**
+
 - [ ] Configuration
-- [ ] Custom Middleware
+- [ ] Custom middleware
 - [ ] Cloudflare Workers
 - [ ] Testing
 - [ ] Cron
-- [x] OpenAPI
 - [ ] OpenTelemetry
 - [ ] Cache
-- [x] Authentication: email and password, social, magic links, codes, two-factor, passkeys
-- [x] Authorization: roles, organizations and permissions, API keys
-- [x] [Security checklist](https://rouret.github.io/lyn/guides/security-checklist)
 
 ## Contributing
 
