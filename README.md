@@ -1,7 +1,13 @@
 <h1 align="center">Lyn</h1>
 
 <p align="center">
-  <b>The batteries-included backend for Bun: routes, Postgres and auth in one install.</b>
+  <b>The Bun backend that comes already wired.</b><br />
+  Postgres, migrations, auth, validation and OpenAPI are built in and preconfigured.<br />
+  Pass your schema, write your routes: there is no ORM, auth library or middleware to set up.
+</p>
+
+<p align="center">
+  🐘 Postgres + Drizzle&nbsp;&nbsp; 🔐 Auth&nbsp;&nbsp; 🧩 Zod validation&nbsp;&nbsp; 📖 OpenAPI&nbsp;&nbsp; 🛡️ Security defaults&nbsp;&nbsp; 📝 Logs
 </p>
 
 <p align="center">
@@ -22,23 +28,31 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-Lyn is an all-in-one backend framework for [Bun](https://bun.sh): typed
-routes, validation, Postgres, migrations and auth, already wired
-together. One `bun add`, no stack to assemble.
-
-It is made for proofs of concept, solo developers and agencies: a working,
-safe API quickly, without assembling a stack first.
-
 ```ts
-import { Lyn, z } from "@rouret/lyn";
+import { Lyn } from "@rouret/lyn";
+import { defineAuth } from "@rouret/lyn/auth";
+import * as schema from "./db/schema";
 
-await new Lyn()
-  .get("/", () => "Hello World")
-  .post("/users", ({ body }) => ({ hello: body.name }), {
-    body: z.object({ name: z.string() }),
-  })
+await new Lyn({ database: { schema }, auth: defineAuth({ emailAndPassword: true }) })
+  .get("/me/posts", ({ db, user }) =>
+    db.query.posts.findMany({ where: (post, { eq }) => eq(post.authorId, user.id) }),
+    { auth: true })
   .listen(3000);
 ```
+
+That is a running API with a connection pool, sign-up and sign-in
+routes, sessions, a typed `db` and a typed `user`. Elsewhere, each of
+those is a library to pick, install and wire.
+
+| With most frameworks | With Lyn |
+| --- | --- |
+| Pick an ORM and a driver, create a pool, share it with handlers | `database: { schema }`, then `db` in every handler |
+| Pick an auth library, create its tables, write a guard | `auth: defineAuth(…)`, `lyn auth generate`, `{ auth: true }` |
+| Write validation middleware, type the request by hand | Zod schemas, types inferred |
+| Write an error handler, CORS, rate limit, security headers | One option each, safe by default |
+
+Made for proofs of concept, solo developers and agencies: a working,
+safe API quickly, without assembling a stack first.
 
 ## Contents
 

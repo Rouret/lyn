@@ -3,7 +3,7 @@ import { version } from "../../package.json";
 import { writeLlmsFiles } from "./llms";
 
 const SITE_URL = "https://rouret.github.io/lyn/";
-const DESCRIPTION = "The batteries-included backend for Bun: routes, Postgres and auth in one install";
+const DESCRIPTION = "The Bun backend that comes already wired: Postgres, auth, validation and OpenAPI built in and preconfigured";
 
 const sidebar = [
   {
@@ -72,7 +72,7 @@ export default defineConfig({
   buildEnd: ({ srcDir, outDir }) =>
     writeLlmsFiles({
       title: "Lyn",
-      summary: `${DESCRIPTION}. A TypeScript framework for Bun with typed routes, Zod validation, Postgres through Drizzle and auth through better-auth, already wired together.`,
+      summary: `${DESCRIPTION}. Pass a Drizzle schema and get a typed db in every handler; pass defineAuth() and get sign-up, sign-in and sessions; no ORM, auth library or middleware to set up.`,
       siteUrl: SITE_URL,
       sourceUrl: "https://raw.githubusercontent.com/Rouret/lyn/main/docs",
       srcDir,
