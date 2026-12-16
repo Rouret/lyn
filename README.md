@@ -144,6 +144,8 @@ empty folder to sign-up, sign-in and a protected route.
 | 🌐 **CORS and rate limiting** | One option each, preflight included, configurable per environment. |
 | 📖 **OpenAPI** | An OpenAPI 3.1 document of your routes, and an interactive page to try them with `openapi.ui`. |
 | ⚙️ **Checked configuration** | Environment variables are validated and typed at startup, with defaults. |
+| 🔗 **Middleware** | `app.use(ctx => ({ … }))` adds typed fields to the context of the routes after it, or answers early. |
+| 🚨 **Business errors** | `throw ErrorBuilder.notFound("POST_NOT_FOUND", "Post not found").build()` answers in the same JSON format. |
 | 📝 **Logs** | One line per request with a request id, JSON in production. |
 | 🧪 **Tests without a server** | `app.handle(request)` runs a request in memory. |
 | ⚡ **Fast** | Around a microsecond of framework work per request. See [Performance](https://rouret.github.io/lyn/guides/performance). |
@@ -161,7 +163,7 @@ Give your assistant one of these URLs before asking it to write a Lyn app:
 | Topic | Pages |
 | --- | --- |
 | Introduction | [What is Lyn?](https://rouret.github.io/lyn/guide/introduction), [Getting started](https://rouret.github.io/lyn/guide/getting-started), [Project structure](https://rouret.github.io/lyn/guide/project-structure) |
-| Essentials | [Routing](https://rouret.github.io/lyn/essentials/routing), [Handlers](https://rouret.github.io/lyn/essentials/handlers), [Validation](https://rouret.github.io/lyn/essentials/validation), [Errors](https://rouret.github.io/lyn/essentials/errors), [Server](https://rouret.github.io/lyn/essentials/server) |
+| Essentials | [Routing](https://rouret.github.io/lyn/essentials/routing), [Handlers](https://rouret.github.io/lyn/essentials/handlers), [Validation](https://rouret.github.io/lyn/essentials/validation), [Middleware](https://rouret.github.io/lyn/essentials/middleware), [Errors](https://rouret.github.io/lyn/essentials/errors), [Server](https://rouret.github.io/lyn/essentials/server) |
 | Configuration | [Overview](https://rouret.github.io/lyn/configuration/overview), [Environment variables](https://rouret.github.io/lyn/configuration/environment-variables), [CORS](https://rouret.github.io/lyn/configuration/cors), [Rate limiting](https://rouret.github.io/lyn/configuration/rate-limiting), [Logging](https://rouret.github.io/lyn/configuration/logging) |
 | Integrations | [Database](https://rouret.github.io/lyn/integrations/database), [Migrations](https://rouret.github.io/lyn/integrations/migrations), [Authentication](https://rouret.github.io/lyn/integrations/auth), [OpenAPI](https://rouret.github.io/lyn/integrations/openapi) |
 | Guides | [User accounts in five minutes](https://rouret.github.io/lyn/guides/user-accounts), [Best practices](https://rouret.github.io/lyn/guides/best-practices), [Security checklist](https://rouret.github.io/lyn/guides/security-checklist), [Testing](https://rouret.github.io/lyn/guides/testing), [Performance](https://rouret.github.io/lyn/guides/performance), [Production](https://rouret.github.io/lyn/guides/production) |
@@ -188,6 +190,8 @@ users, validation, transactions, CORS and tests.
 - [x] Authorization: roles, organizations and permissions, API keys
 - [x] OpenAPI and a documentation page
 - [x] Typed responses
+- [x] Middleware with a typed context
+- [x] Business errors with `ErrorBuilder`
 - [x] Documentation and llms.txt
 - [x] Example project
 - [x] Publish to npm
@@ -197,7 +201,6 @@ users, validation, transactions, CORS and tests.
 **Next**
 
 - [ ] Configuration
-- [ ] Custom middleware
 - [ ] Cloudflare Workers
 - [ ] Testing
 - [ ] Cron
