@@ -87,7 +87,7 @@ Requires Bun `>= 1.3.6` (`engines` in `package.json`).
 
 ```
 src/
-  index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, LynEnvError, LynConfigError, LynDatabaseError, LynAuthError
+  index.ts     Lyn class (route builder, handle, listen/stop/url, db, auth), public exports: Lyn, z, logger, ErrorBuilder, LynError, LynEnvError, LynConfigError, LynDatabaseError, LynAuthError
   auth.ts      public `@rouret/lyn/auth` entry, the ONLY module importing better-auth at run time: defineAuth (compiles
                Lyn's config into BetterAuthOptions with the pinned defaults, schema check, email queue, audit plugin),
                sign-in methods and plugins with Lyn defaults (social, magicLink, emailOtp, bearer, twoFactor, organization,
@@ -133,6 +133,8 @@ src/
   request.ts   Route match → 404/405/OPTIONS, or lifecycle: authenticate → middlewares → validation → handler → response / error
   types.ts     All public & internal types (Context, RequestContext, Middleware, Validation, RouteHandler, LynConfig…)
   env.ts       Env-var schema → parsed values, throws LynEnvError on invalid/missing
+  error-builder.ts  ErrorBuilder: immutable builder (status / code / message, cause, headers, shortcuts per status);
+               generic flags make build() a type error until code, status and message are set; status() throws LynConfigError outside 400–599
   error.ts     LynError + concrete errors (VALIDATION, NO_BODY, INVALID_JSON, UNSUPPORTED_MEDIA_TYPE, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, TOO_MANY_REQUESTS, INTERNAL_SERVER_ERROR)
   logger.ts    one pino root `logger` (exported) + `internalLogger` child (msgPrefix "[Lyn] ");
                options from env: JSON in production, pino-pretty otherwise, LOG_LEVEL, silent in lyn-test
@@ -601,9 +603,10 @@ includes the built-in `nodeEnv` key.
 Treat these as current behaviour. Fix them only when asked, and update
 `docs/` and this file when you do.
 
-- `LynError` is not exported from `src/index.ts`; any thrown object with
-  `isLynError: true`, a string `code` and an integer `status` in 400–599
-  is treated as one (duck-typed); anything else becomes a 500.
+- Users declare errors with `ErrorBuilder` (its `build()` returns a
+  `LynError`, also exported), but thrown errors are still recognised by
+  duck typing: any object with `isLynError: true`, a string `code` and an
+  integer `status` in 400–599 is treated as one; anything else becomes a 500.
 - `ValidationError` does `JSON.parse(zodError.message)` and drops each
   issue's `pattern`; relies on Zod 4's message format. A message that is
   not JSON becomes an empty `cause`.
@@ -733,8 +736,8 @@ the bad ones, and check that the good ones are still true.
   example) are listed in CONTRIBUTING.md, "Writing tests".
 - Every new or changed public API adds its scenario to `test/usage/`. A
   known gap, including a `TODO(lyn)` in the example, has a `test.failing`
-  case named after a short name of the gap (`no-public-lyn-error: …`, the
-  same name as in `TODO(lyn) no-public-lyn-error:`); the fix turns it into
+  case named after a short name of the gap (`some-gap: …`, the
+  same name as in `TODO(lyn) some-gap:`); the fix turns it into
   `test`. Never put a tracker ticket ID (`LYN-n`) in a test name, a test or
   a comment: tickets are the maintainer's own organisation, readers can't
   follow them.

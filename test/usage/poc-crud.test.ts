@@ -18,8 +18,7 @@ const schema = { todos };
 const todoInput = z.object({ title: z.string().min(1), done: z.boolean().optional() });
 const todoId = z.object({ id: z.string() });
 
-const notFound = () =>
-  Object.assign(new Error("Todo not found"), { isLynError: true, code: "NOT_FOUND", status: 404 });
+const TodoNotFound = lyn.ErrorBuilder.notFound("NOT_FOUND", "Todo not found");
 
 const toTodo = (row: typeof todos.$inferSelect) => ({ id: row.id, title: row.title, done: row.done });
 
@@ -37,7 +36,7 @@ const createApp = () =>
       "/todos/:id",
       async ({ db, params }) => {
         const todo = await db.query.todos.findFirst({ where: eq(todos.id, params.id) });
-        if (!todo) throw notFound();
+        if (!todo) throw TodoNotFound.build();
         return toTodo(todo);
       },
       { params: todoId }
@@ -54,7 +53,7 @@ const createApp = () =>
       "/todos/:id",
       async ({ db, params, body }) => {
         const [todo] = await db.update(todos).set(body).where(eq(todos.id, params.id)).returning();
-        if (!todo) throw notFound();
+        if (!todo) throw TodoNotFound.build();
         return toTodo(todo);
       },
       { params: todoId, body: todoInput }
@@ -139,10 +138,8 @@ describe("[USAGE/AC-3] POC CRUD known gaps", () => {
     expect(await (await createTestClient(app).get("/todos/42")).json()).toEqual({ id: "42" });
   });
 
-  it.failing("[USAGE/AC-3] no-public-lyn-error: exports LynError from @rouret/lyn", () => {
-    // @ts-expect-error no-public-lyn-error: LynError is not exported yet
-    const { LynError } = lyn;
-
-    expect(LynError).toBeFunction();
+  it("[USAGE/AC-3] no-public-lyn-error: exports LynError from @rouret/lyn", () => {
+    expect(lyn.LynError).toBeFunction();
+    expect(lyn.ErrorBuilder.notFound("TODO_NOT_FOUND", "Todo not found").build()).toBeInstanceOf(lyn.LynError);
   });
 });

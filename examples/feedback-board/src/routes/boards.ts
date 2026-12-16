@@ -3,7 +3,7 @@ import { and, count, desc, eq } from "@rouret/lyn/db";
 import type { App, Db } from "../app";
 import { PRIVATE_POST_COLUMNS, PUBLIC_POST_COLUMNS } from "../db/public-columns";
 import { boards, POST_STATUSES, posts } from "../db/schema";
-import { httpError } from "../errors";
+import { BoardNotFound } from "../errors";
 
 const PAGE_SIZE = 20;
 
@@ -12,7 +12,7 @@ type PostStatus = (typeof POST_STATUSES)[number];
 
 const findBoardOrThrow = async (db: Db, slug: string) => {
   const board = await db.query.boards.findFirst({ where: eq(boards.slug, slug) });
-  if (!board) throw httpError(404, "BOARD_NOT_FOUND", `Board "${slug}" not found`);
+  if (!board) throw BoardNotFound.message(`Board "${slug}" not found`).build();
   return board;
 };
 

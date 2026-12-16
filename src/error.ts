@@ -3,10 +3,10 @@ import { HTTP_STATUS, isErrorStatus } from "#lyn/http-status";
 import type { ZodError } from "zod";
 
 export class LynError extends Error {
-  code: string;
-  status: number;
-  isLynError: boolean;
-  headers: Headers = new Headers();
+  readonly code: string;
+  readonly status: number;
+  readonly isLynError: boolean;
+  readonly headers: Headers = new Headers();
 
   constructor(code: string, status: number, message: string, cause?: unknown) {
     super(message);

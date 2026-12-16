@@ -22,8 +22,9 @@ it("[USAGE/AC-5] every TODO(lyn) in the examples names a gap covered by test/usa
       .map((line) => ({ path, gap: GAP.exec(line)?.[1] }))
   );
 
+  expect(sources.length).toBeGreaterThan(0);
+
   const uncovered = todos.filter(({ gap }) => !gap || !usageTests.includes(`${gap}:`));
 
-  expect(todos.length).toBeGreaterThan(0);
   expect(uncovered).toEqual([]);
 });

@@ -133,14 +133,14 @@ See [Never return a database row](../guides/best-practices.md#never-return-a-dat
 
 ```ts
 // src/errors.ts
-const httpError = (status: number, code: string, message: string) =>
-  Object.assign(new Error(message), { isLynError: true, status, code });
+import { ErrorBuilder } from "@rouret/lyn";
 
-export const notFound = (message: string) => httpError(404, "NOT_FOUND", message);
-export const forbidden = (message: string) => httpError(403, "FORBIDDEN", message);
+export const PostNotFound = ErrorBuilder.notFound("POST_NOT_FOUND", "Post not found");
+export const AlreadyVoted = ErrorBuilder.conflict("ALREADY_VOTED", "You already voted");
 ```
 
-See [Sending your own errors](../essentials/errors.md#sending-your-own-errors).
+Handlers import them and `throw PostNotFound.build()`. See
+[Sending your own errors](../essentials/errors.md#sending-your-own-errors).
 
 ## Scripts
 

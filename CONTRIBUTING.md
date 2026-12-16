@@ -79,8 +79,8 @@ Without `TEST_DATABASE_URL`, those tests are skipped.
   - `bun run check:example`: the example project on the packed build.
 - Every new or changed public API adds its scenario to `test/usage/`. A
   known gap, including a `TODO(lyn)` in the example, has a `test.failing`
-  case named after a short name of the gap (`no-public-lyn-error: …`, the
-  same name as in `TODO(lyn) no-public-lyn-error:`); the fix turns it into
+  case named after a short name of the gap (`some-gap: …`, the
+  same name as in `TODO(lyn) some-gap:`); the fix turns it into
   `test`. Never put a tracker ticket ID (`LYN-n`) in a test name, a test or
   a comment: tickets are the maintainer's own organisation, readers can't
   follow them.
