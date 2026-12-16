@@ -16,6 +16,16 @@ Never put repository internals (sandbox, `testing/utilsTest.ts`,
 `NODE_ENV=lyn-test`, Docker, `src/` paths) in `docs/`. Follow the doc rules
 in CONTRIBUTING.md before editing a page.
 
+**The docs ship with the code.** A change users can see (new option,
+export, route behaviour, error code, default, CLI command) updates, in
+the same pull request: the matching `docs/` page, `docs/reference/api.md`,
+and the README's Features table when it adds a capability. A new page
+needs a `description` frontmatter line and a sidebar entry, which put it
+in `llms.txt`. The `docs-sync` CI job fails a `feat` or `fix` pull request
+that touches neither `docs/` (outside `docs/features/`) nor `README.md`,
+unless its body has a `No docs change: <reason>` line. Before declaring
+a ticket done, reread the pages it touches against the code.
+
 ## What Lyn is
 
 Lyn is an all-in-one backend framework written in TypeScript that runs **only on
@@ -138,7 +148,8 @@ scripts/check-example.ts  `bun run check:example`: pack:example, example typeche
                package.json and bun.lock (refuses to start if they have uncommitted changes) and stops its postgres-test
 scripts/release.ts  `bun run release`: checks → version commit + tag → push → npm publish → GitHub release with the tarball
 scripts/release-notes.ts  release notes grouped from the Conventional Commits since the previous `v*` tag
-docs/          user documentation (VitePress site, one folder per sidebar category)
+docs/          user documentation (VitePress site, one folder per sidebar category);
+               docs/.vitepress/llms.ts writes llms.txt + llms-full.txt into the built site
 CONTRIBUTING.md  maintainer workflow and doc-writing rules
 ```
 

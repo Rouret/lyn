@@ -100,7 +100,20 @@ bun run docs:dev
   `configuration/`, `integrations/`, `guides/`, `reference/`. A new page
   goes in its folder and in the sidebar of `docs/.vitepress/config.ts`.
 - A change to public behaviour updates the matching page, its
-  "Not supported yet" box and `reference/api.md` in the same commit.
+  "Not supported yet" box and `reference/api.md` in the same commit. A
+  new capability also goes in the README's Features table and, when it
+  ends a roadmap item, in its Roadmap.
+- The `docs-sync` CI job enforces it: a pull request titled `feat` or
+  `fix` fails unless it changes `docs/` (feature cards in `docs/features/`
+  don't count) or `README.md`. When no user-visible doc applies, add a
+  line `No docs change: <reason>` to the pull request body.
+- Every page starts with a `description: "…"` frontmatter line, one
+  sentence on what the page covers. It is the page's meta description and
+  its entry in `llms.txt`: the docs build fails without it.
+- The build writes `llms.txt` (an index of the sidebar, linked to each
+  page's Markdown source) and `llms-full.txt` (every page in sidebar
+  order) next to the site, from `docs/.vitepress/llms.ts`. A page left
+  out of the sidebar is left out of both.
 - Write for someone who has never seen the code: short sentences, one idea
   per paragraph, an example before the details.
 - Examples import from `@rouret/lyn` and `@rouret/lyn/db`, never from `src/`.
