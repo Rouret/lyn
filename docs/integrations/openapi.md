@@ -1,3 +1,7 @@
+---
+description: "Serve an OpenAPI 3.1 document of your routes and an interactive documentation page."
+---
+
 # OpenAPI
 
 Lyn can describe your API as an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0)

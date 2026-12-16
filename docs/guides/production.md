@@ -1,3 +1,7 @@
+---
+description: "Deploy with Docker, GitHub Actions or GitLab CI: entry point, migrations and health checks."
+---
+
 # Production
 
 Bun runs TypeScript directly, so there is **no build step**: in

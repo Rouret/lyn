@@ -1,3 +1,7 @@
+---
+description: "Log settings, one line per request with a request id, and your own logs."
+---
+
 # Logging
 
 Lyn logs with [pino](https://getpino.io). It writes one line per request,

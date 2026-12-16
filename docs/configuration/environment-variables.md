@@ -1,3 +1,7 @@
+---
+description: "Declare environment variables, checked and typed when the app starts."
+---
+
 # Environment variables
 
 Lyn reads and checks your environment variables **once, in `new Lyn()`**.

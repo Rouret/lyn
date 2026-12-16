@@ -1,3 +1,7 @@
+---
+description: "Validate body, params, query and the response with Zod schemas, and get typed handlers."
+---
+
 # Validation
 
 Pass Zod schemas as the third argument of a route. Lyn checks the request

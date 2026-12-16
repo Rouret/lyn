@@ -1,3 +1,7 @@
+---
+description: "What a request costs in Lyn, and how to measure and speed up your app."
+---
+
 # Performance
 
 Lyn's own work per request is around a microsecond. In a real app, the

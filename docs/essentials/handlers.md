@@ -1,3 +1,7 @@
+---
+description: "The handler context (body, params, query, db, user, set, signal, ip) and what a handler can return."
+---
+
 # Handlers
 
 A handler receives one context object and returns the response body.

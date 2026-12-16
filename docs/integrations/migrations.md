@@ -1,3 +1,7 @@
+---
+description: "Generate and apply SQL migrations with the lyn db commands, or on start."
+---
+
 # Migrations
 
 A migration is a SQL file that changes your tables. The `lyn db` commands

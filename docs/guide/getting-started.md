@@ -1,3 +1,7 @@
+---
+description: "Install Lyn, start a first server and validate a JSON body."
+---
+
 # Getting started
 
 ## Requirements

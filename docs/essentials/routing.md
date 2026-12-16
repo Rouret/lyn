@@ -1,3 +1,7 @@
+---
+description: "Declare routes and path parameters, which route wins, and what happens when nothing matches."
+---
+
 # Routing
 
 ## Declaring routes
