@@ -25,10 +25,19 @@ const declaredLengthExceeds = (declared: string, maxBytes: number): boolean => {
   return Number(declared) > maxBytes;
 };
 
+const utf8 = new TextDecoder();
+
 const readBoundedText = async (request: Request, maxBytes: number): Promise<string> => {
   const declared = request.headers.get("content-length");
-  if (declared !== null && declaredLengthExceeds(declared, maxBytes))
-    throw new PayloadTooLargeError();
+  if (declared !== null) {
+    if (declaredLengthExceeds(declared, maxBytes)) throw new PayloadTooLargeError();
+    // Bun.serve frames the body by Content-Length, so reading it whole stays bounded and
+    // avoids the stream reader, which halves the throughput of POST routes under Bun.serve.
+    // The size is checked again because a Request built for handle() can declare any length.
+    const body = await request.bytes();
+    if (body.byteLength > maxBytes) throw new PayloadTooLargeError();
+    return utf8.decode(body);
+  }
 
   const reader = request.body?.getReader();
   if (!reader) throw new NoBodyError();
@@ -53,7 +62,7 @@ const readBoundedText = async (request: Request, maxBytes: number): Promise<stri
     body.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(body);
+  return utf8.decode(body);
 };
 
 const parseJson = (rawBody: string): unknown => {
