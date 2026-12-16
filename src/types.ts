@@ -246,7 +246,7 @@ export type Validation<
    */
   response?: TResponseSchema;
 };
-export type RouteHandlerBodyResponse = string | number | boolean | object | null | void;
+export type RouteHandlerBodyResponse = string | object | null | void;
 
 type ValidatedResponse<TSchema extends AnySchema> = z.input<TSchema> | Response;
 

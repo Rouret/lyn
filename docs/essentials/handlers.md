@@ -55,7 +55,7 @@ What the handler returns becomes the response body:
 | You return | Body | `Content-Type` |
 | --- | --- | --- |
 | a `string` | the string | `text/plain; charset=utf-8` |
-| an object, an array, a number, a boolean or `null` | JSON | `application/json` |
+| an object, an array or `null` | JSON | `application/json` |
 | nothing | empty | none |
 | a `Response` | sent as is | its own |
 

@@ -34,4 +34,3 @@ Recipe: CLAUDE.md, sections "Route registration" and "Request lifecycle".
 - Scope follows declaration order: `use()` after a route does not apply to it.
 - `use()` changes the app's type through its return value: chain it, or keep the returned app, or a route runs the middleware without its fields in the types.
 - A middleware must not read the request body: validation reads it afterwards.
-- Handlers may return numbers and booleans (already sent as JSON at run time); the frozen AC-1 test relies on it.
