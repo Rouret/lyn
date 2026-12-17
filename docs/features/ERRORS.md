@@ -3,7 +3,7 @@ id: ERRORS
 from: [USAGE]
 paths: [src/error.ts, src/error-builder.ts, src/index.ts, docs/essentials/errors.md, examples/feedback-board/src]
 verify: NODE_ENV=lyn-test bun test test/lyn-error.test.ts test/types.test.ts test/usage
-verified_sha: afc6ff409d5cfa00a59c2d544e289cb7fb9a738b
+verified_sha: c324ea7
 ---
 # Business errors
 

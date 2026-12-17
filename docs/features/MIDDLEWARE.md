@@ -3,7 +3,7 @@ id: MIDDLEWARE
 from: [LYN-12]
 paths: [src/index.ts, src/request.ts, src/types.ts, docs/**/*middleware*]
 verify: NODE_ENV=lyn-test bun test test/middleware.test.ts test/usage/middleware.test.ts
-verified_sha: 4ebe220cf971808ec2649d0a6868ca96ff43ff86
+verified_sha: c324ea7
 ---
 # Custom middleware
 
