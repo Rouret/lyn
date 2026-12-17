@@ -8,6 +8,16 @@ type SocketIp = () => string | undefined;
 
 export type ClientIpResolver = (request: Request, socketIp: SocketIp) => string | undefined;
 
+// Set by Lyn from the resolved client IP for better-auth: a client must never choose it.
+export const CLIENT_IP_HEADER = "x-lyn-client-ip";
+
+export const withoutClientIpHeader = (request: Request) => {
+  if (!request.headers.has(CLIENT_IP_HEADER)) return request;
+  const headers = new Headers(request.headers);
+  headers.delete(CLIENT_IP_HEADER);
+  return new Request(request, { headers });
+};
+
 const FORWARDED_FOR_HEADER = "x-forwarded-for";
 
 const fromSocket: ClientIpResolver = (_request, socketIp) => socketIp();
