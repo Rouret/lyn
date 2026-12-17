@@ -78,3 +78,21 @@ it("[VALIDATION/AC-11] the docs say async refinements work on body, params and q
 
   expect(docs).toContain("Async refinements work on `body`, `params` and `query`");
 });
+
+it("[VALIDATION] a rejecting async refinement runs once and answers 500", async () => {
+  let calls = 0;
+  const databaseDown = z.string().refine(async () => {
+    calls++;
+    throw new Error("database down");
+  });
+  const app = new Lyn(TEST_LYN_CONFIG)
+    .post("/users", () => "ok", { body: z.object({ email: databaseDown }) })
+    .get("/users", () => "ok", { query: z.object({ email: databaseDown }) });
+  const client = createTestClient(app);
+
+  const body = await client.post("/users", { email: "a@example.com" });
+  const query = await client.get("/users?email=a@example.com");
+
+  expect([body.status, query.status]).toEqual([500, 500]);
+  expect(calls).toBe(2);
+});
