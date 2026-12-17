@@ -124,7 +124,7 @@ export type LynAuthDefinition<
   readonly __guardKinds?: { kinds: TGuardKinds };
   readonly basePath: string;
   readonly cookieDomain: string | undefined;
-  /** Headers that carry an API key on guarded routes; empty when keys don't open a session there. */
+  /** Headers that carry an API key on guarded routes, stripped from requests to the auth endpoints; empty when keys don't open a session. */
   readonly apiKeyHeaders: readonly string[];
   /** Variables the definition needs, such as OAuth credentials. */
   readonly env: EnvConfig;
@@ -277,8 +277,13 @@ const mapApiError = (error: unknown): LynError | Response | undefined => {
   );
 };
 
-const withClientIp = (request: Request, ip: string | undefined) => {
+const forAuthEndpoints = (
+  request: Request,
+  ip: string | undefined,
+  apiKeyHeaders: readonly string[]
+) => {
   const headers = new Headers(request.headers);
+  for (const name of apiKeyHeaders) headers.delete(name);
   headers.delete(CLIENT_IP_HEADER);
   if (ip) headers.set(CLIENT_IP_HEADER, ip);
   return new Request(request, { headers });
@@ -425,7 +430,7 @@ const createAuthFeature = (
   const auth = build.instance as AuthRuntime;
   const allRoutes = `${definition.basePath.replace(/\/$/, "")}/*`;
   const handler = ({ request, ip }: { request: Request; ip: string | undefined }) =>
-    auth.handler(withClientIp(request, ip));
+    auth.handler(forAuthEndpoints(request, ip, definition.apiKeyHeaders));
 
   return {
     context: { auth: build.instance },
