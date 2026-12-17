@@ -105,6 +105,63 @@ describe.skipIf(!TEST_DATABASE_URL)("[AUTH-APIKEY] configurable API key header (
       expect(await me.json()).toEqual({ id: userId });
     }
   });
+
+  const keyCountOf = async (userId: string) =>
+    (await sql`select count(*)::int as count from apikey where reference_id = ${userId}`)[0].count as number;
+
+  it("[AUTH-APIKEY/AC-5] refuses a key alone on the auth endpoints, so it cannot create keys", async () => {
+    const { app, emails } = createApp(true);
+    const userId = await signedInUserId(app, emails);
+    const { key } = await app.auth.api.createApiKey({ body: { userId } });
+
+    const create = await authRequest(app, "/api/auth/api-key/create", { body: {}, headers: { "x-api-key": key } });
+
+    expect(create.status).toBe(401);
+    expect(await keyCountOf(userId)).toBe(1);
+  });
+
+  it("[AUTH-APIKEY/AC-6] refuses an admin's key on the admin endpoints", async () => {
+    const { app, emails } = createApp(true);
+    const adminId = await signedInUserId(app, emails);
+    const otherId = await signedInUserId(app, emails);
+    await sql`update "user" set role = 'admin' where id = ${adminId}`;
+    const { key } = await app.auth.api.createApiKey({ body: { userId: adminId } });
+
+    const setRole = await authRequest(app, "/api/auth/admin/set-role", {
+      body: { userId: otherId, role: "admin" },
+      headers: { "x-api-key": key },
+    });
+    const [other] = await sql`select role from "user" where id = ${otherId}`;
+
+    expect(setRole.status).toBe(401);
+    expect(other.role).not.toBe("admin");
+  });
+
+  it("[AUTH-APIKEY/AC-7] uses the cookie session on the auth endpoints when a key header comes with it", async () => {
+    const { app, emails } = createApp(true);
+    const email = await signUpVerified(app, emails);
+    const { response, cookie } = await signIn(app, email);
+    const { user } = (await response.json()) as { user: { id: string } };
+    const otherId = await signedInUserId(app, emails);
+    const { key } = await app.auth.api.createApiKey({ body: { userId: otherId } });
+
+    const session = await authRequest(app, "/api/auth/get-session", { cookie, headers: { "x-api-key": key } });
+
+    expect(session.status).toBe(200);
+    expect(((await session.json()) as { user: { id: string } }).user.id).toBe(user.id);
+  });
+
+  it("[AUTH-APIKEY/AC-8] ignores every configured key header on the auth endpoints", async () => {
+    const { app, emails } = createApp({ apiKeyHeaders: ["x-a", "x-b"] });
+    const userId = await signedInUserId(app, emails);
+    const { key } = await app.auth.api.createApiKey({ body: { userId } });
+
+    for (const header of ["x-a", "x-b"]) {
+      const create = await authRequest(app, "/api/auth/api-key/create", { body: {}, headers: { [header]: key } });
+      expect(create.status).toBe(401);
+    }
+    expect(await keyCountOf(userId)).toBe(1);
+  });
 });
 
 describe("[AUTH-APIKEY] OpenAPI and types", () => {
