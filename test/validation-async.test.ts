@@ -96,3 +96,52 @@ it("[VALIDATION] a rejecting async refinement runs once and answers 500", async 
   expect([body.status, query.status]).toEqual([500, 500]);
   expect(calls).toBe(2);
 });
+
+describe("[VALIDATION] async refinements on fields", () => {
+  const freeField = z.string().refine(isFree, { message: TAKEN_MESSAGE });
+
+  it("[VALIDATION] validates an async refinement on a plain, optional or defaulted field of the query and the params", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG)
+      .get("/plain", () => "ok", { query: z.object({ email: freeField }) })
+      .get("/optional", () => "ok", { query: z.object({ email: freeField.optional() }) })
+      .get("/defaulted", () => "ok", { query: z.object({ email: freeField.default("free@example.com") }) })
+      .get("/users/:email", () => "ok", { params: z.object({ email: freeField }) });
+    const client = createTestClient(app);
+
+    for (const path of ["/plain", "/optional", "/defaulted"]) await expectTakenError(await client.get(`${path}?email=${TAKEN}`));
+    await expectTakenError(await client.get(`/users/${TAKEN}`));
+  });
+
+  it("[VALIDATION] validates an async refinement on query array elements", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).get("/users", () => "ok", {
+      query: z.object({ emails: z.array(freeField) }),
+    });
+
+    await expectTakenError(await createTestClient(app).get(`/users?emails=a@example.com&emails=${TAKEN}`));
+  });
+
+  it("[VALIDATION] answers the params error before running an async query refinement", async () => {
+    let queryChecks = 0;
+    const app = new Lyn(TEST_LYN_CONFIG).get("/items/:id", () => "ok", {
+      params: z.object({ id: z.number() }).refine(async () => false, { message: "Unknown item" }),
+      query: z.object({ q: z.string() }).refine(async () => {
+        queryChecks++;
+        return true;
+      }),
+    });
+
+    const response = await createTestClient(app).get("/items/1?q=x");
+
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(await response.json())).toContain("Unknown item");
+    expect(queryChecks).toBe(0);
+  });
+
+  it("[VALIDATION] a synchronous refinement on the query still answers 400", async () => {
+    const app = new Lyn(TEST_LYN_CONFIG).get("/users", () => "ok", {
+      query: z.object({ email: z.string().refine((email) => email !== TAKEN, { message: TAKEN_MESSAGE }) }),
+    });
+
+    await expectTakenError(await createTestClient(app).get(`/users?email=${TAKEN}`));
+  });
+});
