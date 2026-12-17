@@ -16,6 +16,7 @@ both lists before you ship.
 - [x] An unexpected error answers a generic `500`, with no details, see [Unexpected errors](../essentials/errors.md#unexpected-errors)
 - [x] Every response carries `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Content-Security-Policy`, plus `Strict-Transport-Security` outside development, see [Security headers](../essentials/server.md#security-headers)
 - [x] With auth, routes declaring `auth` refuse cookie writes from an untrusted `Origin`, see [Cross-site requests](../integrations/auth.md#cross-site-requests)
+- [x] With API keys, a key only works on your guarded routes, never on the auth endpoints, see [API keys](../integrations/auth.md#api-keys)
 - [x] With auth, passwords are hashed with argon2id, see [What Lyn sets for you](../integrations/auth.md#what-lyn-sets-for-you)
 - [x] Lyn's logs never hold environment values, bodies, query strings or SQL parameters, see [Keep secrets secret](best-practices.md#keep-secrets-secret)
 - [x] With auth, a short or placeholder `BETTER_AUTH_SECRET` is refused; outside development, so are an `http` `BETTER_AUTH_URL` and a missing `server.clientIp`, see [Environments](../integrations/auth.md#environments)

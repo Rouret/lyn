@@ -274,7 +274,10 @@ Role and permission guards always read the database, even with
 With `apiKey: true`, users create keys through
 [better-auth's endpoints](https://www.better-auth.com/docs/plugins/api-key),
 and a request with an `x-api-key` header acts as the key's owner on every
-guarded route. `apiKeyHeaders` reads the key from other headers:
+guarded route of your app. A key never works on the auth endpoints
+(`/api/auth/*`): there Lyn removes the key headers, so a leaked key cannot
+create other keys or act on the account. Manage keys from a signed-in
+session. `apiKeyHeaders` reads the key from other headers:
 
 ```ts
 auth: defineAuth({ apiKey: { apiKeyHeaders: "x-acme-key" } }) // or ["x-a", "x-b"]

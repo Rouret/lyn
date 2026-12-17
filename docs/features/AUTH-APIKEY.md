@@ -34,6 +34,7 @@ Evidence: a request with the key in the custom header acts as its owner, the def
 Recipe: CLAUDE.md, section "Auth".
 
 ## Pitfalls
+- better-auth's admin endpoints already refuse a key session (they read an authoritative session): AC-6 guards that on upgrades.
 - better-auth's api-key hook turns a key into a session on every better-auth endpoint (`enableSessionForAPIKeys` is pinned on): the auth routes strip the configured key headers, like `x-lyn-client-ip`, before calling `auth.handler`.
 - The pins hold at run time, not only in the types: an object passed through a variable with `disableKeyHashing` or `enableSessionForAPIKeys: false` still stores hashed keys and opens a session (test "keeps keys hashed and sessions on when unsafe options get past the types").
 - `apiKeyHeaders` must be a non-empty string or a non-empty list of non-empty strings, else `LynAuthError` (test "refuses apiKeyHeaders").
