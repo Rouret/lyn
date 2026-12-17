@@ -443,31 +443,30 @@ class Lyn<
         await feature.onStart?.();
         startedCount++;
       }
+      this.server = Bun.serve({
+        hostname,
+        port,
+        maxRequestBodySize: this.maxBodyBytes,
+        fetch: (request, server) => {
+          const resolveClientIp = this.resolveClientIp;
+          return this.dispatch(request, {
+            get ip() {
+              return resolveClientIp(request, () => server.requestIP(request)?.address);
+            },
+          });
+        },
+        idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
+      });
     } catch (error) {
-      this.status = "stopped";
       await this.stopFeatures(this.features.slice(0, startedCount), (stopError) =>
         internalLogger.error(
           errorForLog(stopError),
           "Failed to stop a feature after a failed start"
         )
       );
+      this.status = "stopped";
       throw error;
     }
-
-    this.server = Bun.serve({
-      hostname,
-      port,
-      maxRequestBodySize: this.maxBodyBytes,
-      fetch: (request, server) => {
-        const resolveClientIp = this.resolveClientIp;
-        return this.dispatch(request, {
-          get ip() {
-            return resolveClientIp(request, () => server.requestIP(request)?.address);
-          },
-        });
-      },
-      idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
-    });
     this.status = "running";
 
     if (!this.config.start?.hideLynLogo) {
