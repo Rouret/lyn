@@ -1,7 +1,8 @@
 import { sql } from "#lyn/db";
 import type { Feature } from "#lyn/features/feature";
 import { Lyn } from "#lyn/index";
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { internalLogger } from "#lyn/logger";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,9 +55,19 @@ describe("[LIFECYCLE] a failed listen()", () => {
       recordingFeature("broken", calls, { failStart: true }),
     ]);
 
-    await expect(app.listen()).rejects.toThrow("broken cannot start");
+    const logError = spyOn(internalLogger, "error");
+    let loggedErrors: unknown[][] = [];
+
+    try {
+      await expect(app.listen()).rejects.toThrow("broken cannot start");
+      loggedErrors = [...logError.mock.calls];
+    } finally {
+      logError.mockRestore();
+    }
 
     expect(calls).toEqual(["start first", "start second", "start broken", "stop second", "stop first"]);
+    expect(loggedErrors).toHaveLength(1);
+    expect(loggedErrors[0]?.[1]).toBe("Failed to stop a feature after a failed start");
   });
 
   it("[LIFECYCLE/AC-4] starts no server and leaves no shutdown listener", async () => {
@@ -67,6 +78,49 @@ describe("[LIFECYCLE] a failed listen()", () => {
 
     expect(() => app.url).toThrow("Server is not running");
     expect(SIGNALS.map((signal) => process.listenerCount(signal))).toEqual(listenersBefore);
+  });
+});
+
+describe("[LIFECYCLE] a failed server start", () => {
+  it("[LIFECYCLE/AC-5] stops every started feature when the server cannot start", async () => {
+    const calls: string[] = [];
+    const app = withFeatures([recordingFeature("first", calls), recordingFeature("second", calls)]);
+    const serve = spyOn(Bun, "serve").mockImplementation(() => {
+      throw new Error("port already in use");
+    });
+
+    try {
+      await expect(app.listen()).rejects.toThrow("port already in use");
+    } finally {
+      serve.mockRestore();
+    }
+
+    expect(calls).toEqual(["start first", "start second", "stop second", "stop first"]);
+    expect(() => app.url).toThrow("Server is not running");
+  });
+
+  it("[LIFECYCLE/AC-6] refuses another listen() until the cleanup of a failed one is done", async () => {
+    const calls: string[] = [];
+    let finishStop = () => {};
+    const slowStop = new Promise<void>((resolve) => (finishStop = resolve));
+    const app = withFeatures([
+      { name: "slow", onStart: async () => void calls.push("start slow"), onStop: () => slowStop },
+      recordingFeature("broken", calls, { failStart: true }),
+    ]);
+
+    const messageOf = (listening: Promise<unknown>) =>
+      listening.then(
+        () => "listening",
+        (error: Error) => error.message
+      );
+    const failing = messageOf(app.listen());
+    await Bun.sleep(1);
+    const second = messageOf(app.listen());
+    finishStop();
+
+    expect(await failing).toBe("broken cannot start");
+    expect(await second).toBe("Server is already starting.");
+    expect(calls).toEqual(["start slow", "start broken"]);
   });
 });
 

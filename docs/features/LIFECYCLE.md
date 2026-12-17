@@ -18,9 +18,11 @@ verified_sha:
 - AC-2 When a feature's `onStart` fails, `onStop` runs for every feature whose `onStart` succeeded, in reverse order, and for no other.
 - AC-3 The rejection is still the original `onStart` error, even if an `onStop` also fails (that one is logged).
 - AC-4 No server is started and no shutdown signal listener stays registered after the failure.
+- AC-5 When the server cannot start after every `onStart` succeeded (e.g. port in use), every started feature is stopped in reverse order and `listen()` rejects with the server error.
+- AC-6 A `listen()` called while a failed one is still cleaning up is refused as already starting.
 
 ## Driving
-1. `test/lifecycle.test.ts`: AC-1 on the test Postgres, AC-2 to AC-4 with recording features in place of the built-in ones (verified)
+1. `test/lifecycle.test.ts`: AC-1 on the test Postgres, AC-2 to AC-6 with recording features (and a stubbed `Bun.serve` for AC-5) in place of the built-in ones (verified)
 Evidence: after a rejected `listen()`, the started features are stopped and nothing keeps the process alive.
 
 ## Integration
