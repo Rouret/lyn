@@ -3,7 +3,7 @@ id: LIFECYCLE
 from: []
 paths: [src/index.ts]
 verify: NODE_ENV=lyn-test TEST_DATABASE_URL=postgres://lyn:lyn@localhost:54329/lyn_test bun test test/lifecycle.test.ts
-verified_sha:
+verified_sha: a8eccab
 ---
 # Start and stop
 
