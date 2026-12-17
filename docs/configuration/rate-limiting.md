@@ -32,15 +32,16 @@ Rate limiting is **disabled** when the option is absent.
 | --- | --- | --- |
 | `max` | `number` | required |
 | `windowMs` | `number`, in milliseconds | `60000` |
-| `key` | `(request, { ip }) => string \| undefined` | the client IP |
+| `key` | `(request, { ip }) => string \| undefined` | the client IP, IPv6 grouped by /64 |
 | `skip` | `(request, { ip }) => boolean` | none |
 
 `key` and `skip` may be `async`.
 
 ## Identifying clients
 
-By default, a client is the IP address of the connection. Every request
-counts, unknown routes included.
+By default, a client is the IP address of the connection. An IPv6 client
+usually owns a whole /64 block of addresses, so Lyn counts every address of
+one /64 as a single client. Every request counts, unknown routes included.
 
 Behind a reverse proxy or a load balancer, every connection comes from the
 proxy, so all your users share one budget. Tell Lyn where the client IP
@@ -95,8 +96,6 @@ limited.
 - Lyn tracks up to 100,000 new clients per window. Past that, for example
   during a flood from many addresses, it forgets the oldest counters to
   keep memory bounded, so those clients get a new budget early.
-- An IPv6 client can often switch between many addresses. If that matters,
-  group them in `key`, or limit at your proxy.
 
 ::: info Not supported yet
 - Different limits per route.

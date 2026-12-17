@@ -454,7 +454,7 @@ Disabled unless `config.rateLimit` is set (`max`, `windowMs` default 60 s,
 validated as positive integers). `onRequest` ignores CORS preflights
 (`isPreflightRequest` from `cors.ts`), then lets a request through when
 `skip(request, { ip })` is true, then keys it with `key(request, { ip })`,
-default the connection IP, so `handle()` without `listen()` is never
+default the connection IP (IPv6 grouped by /64, IPv4-mapped read as IPv4), so `handle()` without `listen()` is never
 limited by default; `undefined` skips the limit. `key` and `skip` may be
 async. Fixed window per key, stored in two generations of `Map`s
 (`current`, `previous`) that rotate every window: a rotation drops a whole
