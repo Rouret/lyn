@@ -82,6 +82,11 @@ missing, the connection address is used.
 
 With auth, `server.clientIp` is required outside development.
 
+Lyn passes the IP to better-auth in an `x-lyn-client-ip` header on the auth
+endpoints only. It removes that header from every incoming request, so a
+client cannot set it, even when a handler passes `request.headers` to
+`auth.api`.
+
 ## Limits
 
 Every request gets two limits:
