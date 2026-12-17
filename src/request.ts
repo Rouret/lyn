@@ -411,12 +411,12 @@ const REFINEMENT_CHECK = "custom";
 const hasRefinement = (schema: ZodType) =>
   (schema._zod.def.checks ?? []).some((check) => check._zod.def.check === REFINEMENT_CHECK);
 
-const fieldHasRefinement = (field: ZodType) => {
+const fieldHasRefinement = (field: ZodType): boolean => {
   const fieldType = unwrapField(field);
   return (
     hasRefinement(field) ||
     hasRefinement(fieldType) ||
-    (fieldType instanceof ZodArray && hasRefinement(fieldType.element as ZodType))
+    (fieldType instanceof ZodArray && fieldHasRefinement(fieldType.element as ZodType))
   );
 };
 
@@ -437,9 +437,6 @@ const validateFields = <T>(schema: ZodObject & ZodType<T>, input: unknown): T | 
   mayBeAsync(schema)
     ? schema.safeParseAsync(input).then(dataOrThrow)
     : dataOrThrow(schema.safeParse(input));
-
-const andThen = <T, R>(value: T | Promise<T>, next: (resolved: T) => R) =>
-  value instanceof Promise ? value.then(next) : next(value);
 
 type HandlerInput = {
   set: SetDefinition;
@@ -464,42 +461,63 @@ const handleRequest = (
 
   return readJsonBody(request, maxBodyBytes)
     .then((body) => bodySchema.safeParseAsync(body))
-    .then(dataOrThrow)
-    .then((body) => runHandler(request, params, route, input, { body }));
+    .then((result) => runHandler(request, params, route, input, { body: dataOrThrow(result) }));
 };
 
 const runHandler = (
   request: Request,
   params: Record<string, string>,
-  { handler, validation }: AnyRoute,
+  route: AnyRoute,
+  input: HandlerInput,
+  validatedInput: ValidatedInput
+): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
+  const paramsSchema = route.validation?.params;
+  if (!paramsSchema) {
+    validatedInput.params = params;
+    return validateQueryThenCall(request, route, input, validatedInput);
+  }
+  const validParams = validateFields(paramsSchema, coerceParams(params, paramsSchema));
+  if (validParams instanceof Promise) {
+    return validParams.then((resolvedParams) => {
+      validatedInput.params = resolvedParams;
+      return validateQueryThenCall(request, route, input, validatedInput);
+    });
+  }
+  validatedInput.params = validParams;
+  return validateQueryThenCall(request, route, input, validatedInput);
+};
+
+const validateQueryThenCall = (
+  request: Request,
+  route: AnyRoute,
+  input: HandlerInput,
+  validatedInput: ValidatedInput
+): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
+  const querySchema = route.validation?.query;
+  if (!querySchema) return authorizeThenCall(request, route, input, validatedInput);
+  const { searchParams } = new URL(request.url);
+  const validQuery = validateFields(querySchema, readQuery(searchParams, querySchema));
+  if (validQuery instanceof Promise) {
+    return validQuery.then((query) => {
+      validatedInput.query = query;
+      return authorizeThenCall(request, route, input, validatedInput);
+    });
+  }
+  validatedInput.query = validQuery;
+  return authorizeThenCall(request, route, input, validatedInput);
+};
+
+const authorizeThenCall = (
+  request: Request,
+  { handler }: AnyRoute,
   { set, abort, appContext, client, authorize }: HandlerInput,
   validatedInput: ValidatedInput
 ): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
-  const callHandler = (context: Record<string, unknown>) =>
-    handler(withRequest(context, request, set, abort, client, validatedInput));
-
-  const authorizeAndCall = () => {
-    const pendingGrant = authorize?.({ ...appContext, ...validatedInput });
-    if (!pendingGrant) return callHandler(appContext);
-    return pendingGrant.then((granted) => callHandler({ ...appContext, ...granted }));
-  };
-
-  const validQuery = () => {
-    if (!validation?.query) return undefined;
-    const { searchParams } = new URL(request.url);
-    return validateFields(validation.query, readQuery(searchParams, validation.query));
-  };
-
-  const validParams = validation?.params
-    ? validateFields(validation.params, coerceParams(params, validation.params))
-    : params;
-  return andThen(validParams, (resolvedParams) => {
-    validatedInput.params = resolvedParams;
-    return andThen(validQuery(), (query) => {
-      if (validation?.query) validatedInput.query = query;
-      return authorizeAndCall();
-    });
-  });
+  const pendingGrant = authorize?.({ ...appContext, ...validatedInput });
+  if (!pendingGrant) return handler(withRequest(appContext, request, set, abort, client, validatedInput));
+  return pendingGrant.then((granted) =>
+    handler(withRequest({ ...appContext, ...granted }, request, set, abort, client, validatedInput))
+  );
 };
 
 // `signal` and `ip` stay getters: the signal is built, and the IP resolved, only when read.
