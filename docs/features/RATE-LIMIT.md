@@ -23,7 +23,7 @@ verified_sha:
 - AC-6 The rate-limit docs describe the /64 grouping and drop it from the known limits.
 
 ## Driving
-1. `test/rate-limit-ipv6.test.ts` through `app.handle(request, { ip })` (unverified: to prove)
+1. `test/rate-limit-ipv6.test.ts` through `app.handle(request, { ip })` (verified)
 Evidence: requests from one /64 share a counter; IPv4 and other prefixes do not.
 
 ## Integration
