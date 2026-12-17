@@ -3,7 +3,7 @@ id: RESPONSE-SCHEMA
 from: [LYN-10]
 paths: [src/types.ts, src/index.ts, src/request.ts, src/features/openapi.ts]
 verify: NODE_ENV=lyn-test bun test test/response-schema.test.ts test/usage/typed-response.test.ts test/types.test.ts
-verified_sha:
+verified_sha: 6c8d38b9a4e164d3dc6a1e7effcaf121b0b4a81e
 ---
 # Typed response schema per route
 
