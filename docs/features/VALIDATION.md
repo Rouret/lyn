@@ -29,11 +29,12 @@ verified_sha: 39ec587
 
 ## Steering
 1. `app.handle(new Request(...))` on an app built with `TEST_LYN_CONFIG` (verified)
-2. `test/validation-async.test.ts` for async refinements (unverified: to prove)
+2. `test/validation-async.test.ts` for async refinements (verified)
 Proof: status and JSON body of the response, and `tsc --noEmit` on the type cases.
 
 ## Integration
 Recipe: CLAUDE.md, sections "Typing" (allowed schema shapes) and "Request lifecycle".
 
 ## Pitfalls
+- Never `safeParse` a schema that may be async: zod starts the refinement, drops its promise and throws, so the refinement runs twice and a rejection is unhandled (the process exits). Test "a rejecting async refinement runs once and answers 500".
 - A query value that is repeated for a non-array field still reaches zod as an array and fails validation (400), it is not silently truncated.

@@ -257,6 +257,9 @@ handleRequestLifecycle
        body   → readJsonBody: size? JSON content type? JSON.parse in try, safeParse  → PAYLOAD_TOO_LARGE / NO_BODY / UNSUPPORTED_MEDIA_TYPE / INVALID_JSON / VALIDATION
        params → parseParams: coerce per field, safeParse                       → VALIDATION
        query  → parseQuery: coerce per field, safeParse (empty query allowed)  → VALIDATION
+                (body is parsed with safeParseAsync; params and query too when the schema or a field has a
+                 refinement, decided once per schema, else safeParse keeps the sync path. Never safeParse a
+                 schema that may be async: zod drops the refinement's promise, a rejection is unhandled)
        auth   → only when validation.auth is set: feature.authenticate BEFORE body/params/query (401 / 403 CSRF),
                 its context (user, session) merged into the handler's;
        middlewares → only when route.middlewares is set (no promise otherwise): runMiddlewares, after authenticate
