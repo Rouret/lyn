@@ -3,7 +3,7 @@ id: RATE-LIMIT
 from: []
 paths: [src/features/rate-limit.ts]
 verify: NODE_ENV=lyn-test bun test test/rate-limit.test.ts test/rate-limit-ipv6.test.ts
-verified_sha:
+verified_sha: e0b725d
 ---
 # Rate limit
 
