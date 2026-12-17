@@ -389,7 +389,10 @@ Users only see `new Lyn({ … })` options.
   `database.schema` by **export name and property name**, which is how
   the Drizzle adapter addresses tables and columns.
 - The auth routes strip any incoming `x-lyn-client-ip` and set the
-  resolved IP. `authenticate` calls `getSession({ returnHeaders: true })`,
+  resolved IP. They also strip the API key headers
+  (`definition.apiKeyHeaders`): better-auth's api-key hook would otherwise
+  turn a key into a session on every auth endpoint (create keys, change the
+  account). `authenticate` calls `getSession({ returnHeaders: true })`,
   forwards its `Set-Cookie` (also on 401), and refuses cookie-authenticated
   `UNSAFE_METHODS` (every supported method but GET, from `src/http-method.ts`) from an untrusted origin (403 `CSRF`, or no session with
   `"optional"`). Requests on the auth prefix are logged as `basePath/*`.
