@@ -43,7 +43,9 @@ schemas match Lyn's Zod version (Zod 4).
 ## Body
 
 Any Zod schema works. The whole Zod feature set applies: refinements,
-defaults, transforms.
+defaults, transforms. Async refinements work on `body`, `params` and `query`,
+for checks such as "this email is already taken": a failed one answers
+`400 VALIDATION` like any other rule.
 
 ```ts
 .post("/users", ({ body }) => body, {

@@ -24,13 +24,14 @@ import type {
 import { formatAllowHeader, IMPLICIT_METHOD } from "#lyn/http-method";
 import { readJsonBody } from "#lyn/body";
 import { LynConfigError } from "#lyn/config-error";
-import { parseParams } from "#lyn/params";
-import { parseQuery } from "#lyn/query";
+import { coerceParams } from "#lyn/params";
+import { readQuery } from "#lyn/query";
 import type { RouteMatch } from "#lyn/router";
 import type { Authenticate, Authorize, ClientInfo } from "#lyn/features/feature";
 import { getDefaultStatusFromMethod } from "#lyn/utils";
 import { isStrictNodeEnv } from "#lyn/node-env";
-import type { ZodSafeParseResult } from "zod";
+import { ZodArray, type ZodObject, type ZodSafeParseResult, type ZodType } from "zod";
+import { unwrapField } from "#lyn/coerce";
 
 /*
  Request -> handleRouteMatch -> 404 / 405 / OPTIONS ---------------------> Response
@@ -405,6 +406,38 @@ const dataOrThrow = <T>(result: ZodSafeParseResult<T>): T => {
   return result.data;
 };
 
+const REFINEMENT_CHECK = "custom";
+
+const hasRefinement = (schema: ZodType) =>
+  (schema._zod.def.checks ?? []).some((check) => check._zod.def.check === REFINEMENT_CHECK);
+
+const fieldHasRefinement = (field: ZodType): boolean => {
+  const fieldType = unwrapField(field);
+  return (
+    hasRefinement(field) ||
+    hasRefinement(fieldType) ||
+    (fieldType instanceof ZodArray && fieldHasRefinement(fieldType.element as ZodType))
+  );
+};
+
+const refinedSchemas = new WeakMap<ZodObject, boolean>();
+
+// zod starts an async refinement inside safeParse and drops its promise, so a schema that may be async never runs sync.
+const mayBeAsync = (schema: ZodObject) => {
+  let refined = refinedSchemas.get(schema);
+  if (refined === undefined) {
+    refined =
+      hasRefinement(schema) || Object.values(schema.shape).some((field) => fieldHasRefinement(field as ZodType));
+    refinedSchemas.set(schema, refined);
+  }
+  return refined;
+};
+
+const validateFields = <T>(schema: ZodObject & ZodType<T>, input: unknown): T | Promise<T> =>
+  mayBeAsync(schema)
+    ? schema.safeParseAsync(input).then(dataOrThrow)
+    : dataOrThrow(schema.safeParse(input));
+
 type HandlerInput = {
   set: SetDefinition;
   abort: RequestAbort;
@@ -426,37 +459,65 @@ const handleRequest = (
   const bodySchema = route.validation?.body;
   if (!bodySchema) return runHandler(request, params, route, input, {});
 
-  return readJsonBody(request, maxBodyBytes).then((body) =>
-    runHandler(request, params, route, input, {
-      body: dataOrThrow(bodySchema.safeParse(body)),
-    })
-  );
+  return readJsonBody(request, maxBodyBytes)
+    .then((body) => bodySchema.safeParseAsync(body))
+    .then((result) => runHandler(request, params, route, input, { body: dataOrThrow(result) }));
 };
 
 const runHandler = (
   request: Request,
   params: Record<string, string>,
-  { handler, validation }: AnyRoute,
+  route: AnyRoute,
+  input: HandlerInput,
+  validatedInput: ValidatedInput
+): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
+  const paramsSchema = route.validation?.params;
+  if (!paramsSchema) {
+    validatedInput.params = params;
+    return validateQueryThenCall(request, route, input, validatedInput);
+  }
+  const validParams = validateFields(paramsSchema, coerceParams(params, paramsSchema));
+  if (validParams instanceof Promise) {
+    return validParams.then((resolvedParams) => {
+      validatedInput.params = resolvedParams;
+      return validateQueryThenCall(request, route, input, validatedInput);
+    });
+  }
+  validatedInput.params = validParams;
+  return validateQueryThenCall(request, route, input, validatedInput);
+};
+
+const validateQueryThenCall = (
+  request: Request,
+  route: AnyRoute,
+  input: HandlerInput,
+  validatedInput: ValidatedInput
+): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
+  const querySchema = route.validation?.query;
+  if (!querySchema) return authorizeThenCall(request, route, input, validatedInput);
+  const { searchParams } = new URL(request.url);
+  const validQuery = validateFields(querySchema, readQuery(searchParams, querySchema));
+  if (validQuery instanceof Promise) {
+    return validQuery.then((query) => {
+      validatedInput.query = query;
+      return authorizeThenCall(request, route, input, validatedInput);
+    });
+  }
+  validatedInput.query = validQuery;
+  return authorizeThenCall(request, route, input, validatedInput);
+};
+
+const authorizeThenCall = (
+  request: Request,
+  { handler }: AnyRoute,
   { set, abort, appContext, client, authorize }: HandlerInput,
   validatedInput: ValidatedInput
 ): RouteHandlerBodyResponse | Promise<RouteHandlerBodyResponse> => {
-  validatedInput.params = validation?.params
-    ? dataOrThrow(parseParams(params, validation.params))
-    : params;
-
-  if (validation?.query) {
-    const { searchParams } = new URL(request.url);
-    validatedInput.query = dataOrThrow(
-      parseQuery(searchParams, validation.query)
-    );
-  }
-
-  const callHandler = (context: Record<string, unknown>) =>
-    handler(withRequest(context, request, set, abort, client, validatedInput));
-
   const pendingGrant = authorize?.({ ...appContext, ...validatedInput });
-  if (!pendingGrant) return callHandler(appContext);
-  return pendingGrant.then((granted) => callHandler({ ...appContext, ...granted }));
+  if (!pendingGrant) return handler(withRequest(appContext, request, set, abort, client, validatedInput));
+  return pendingGrant.then((granted) =>
+    handler(withRequest({ ...appContext, ...granted }, request, set, abort, client, validatedInput))
+  );
 };
 
 // `signal` and `ip` stay getters: the signal is built, and the IP resolved, only when read.

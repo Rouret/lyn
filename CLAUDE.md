@@ -123,8 +123,8 @@ src/
   router.ts    Segment trie: path validation, matching, params extraction; isUnderPrefix (segment-wise prefix test, used for
                reserved prefixes and auth's logPath)
   coerce.ts    coerceValue: plain decimal or boolean according to the zod field (unwraps .optional() / .default() with unwrapField; hex and exponents stay strings)
-  query.ts     parseQuery: reads schema keys from URLSearchParams (getAll for z.array fields), coerceValue, safeParse
-  params.ts    parseParams: coerceValue on router params, safeParse
+  query.ts     readQuery: reads schema keys from URLSearchParams (getAll for z.array fields), coerceValue
+  params.ts    coerceParams: coerceValue on router params
   body.ts      readJsonBody: size cap (413, default 1 MiB, server.maxBodyBytes), NO_BODY, JSON content type (415), JSON.parse inside try (INVALID_JSON)
   request-log.ts  resolveRequestId (safe incoming X-Request-Id or UUID), logRequest (level by status),
                runWithRequestLog / currentRequestLog (AsyncLocalStorage set by handle(), used by query logs)
@@ -256,8 +256,11 @@ handleRequestLifecycle
   └─ set = { status: default for method, headers: getter creating the Headers on first read (setter too) }
   └─ handleRequest
        body   → readJsonBody: size? JSON content type? JSON.parse in try, safeParse  → PAYLOAD_TOO_LARGE / NO_BODY / UNSUPPORTED_MEDIA_TYPE / INVALID_JSON / VALIDATION
-       params → parseParams: coerce per field, safeParse                       → VALIDATION
-       query  → parseQuery: coerce per field, safeParse (empty query allowed)  → VALIDATION
+       params → coerceParams, then safeParse (or safeParseAsync, below)        → VALIDATION
+       query  → readQuery, then safeParse (empty query allowed)                → VALIDATION
+                (body is parsed with safeParseAsync; params and query too when the schema or a field has a
+                 refinement, decided once per schema, else safeParse keeps the sync path. Never safeParse a
+                 schema that may be async: zod drops the refinement's promise, a rejection is unhandled)
        auth   → only when validation.auth is set: feature.authenticate BEFORE body/params/query (401 / 403 CSRF),
                 its context (user, session) merged into the handler's;
        middlewares → only when route.middlewares is set (no promise otherwise): runMiddlewares, after authenticate
