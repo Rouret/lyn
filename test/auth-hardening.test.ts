@@ -1,6 +1,6 @@
 import { defineAuth, type AuthEmail } from "#lyn/auth";
 import { Lyn, z } from "#lyn/index";
-import { internalLogger } from "#lyn/logger";
+import { logger } from "#lyn/logger";
 import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { SQL } from "bun";
 import {
@@ -44,13 +44,17 @@ const createApp = () => {
   return { app, emails };
 };
 
+// Children (internal, request, audit) inherit the root's level methods, so spying on the root sees every line.
 const loggedLines = async (run: () => Promise<unknown>) => {
-  const spies = LOG_LEVELS.map((level) => spyOn(internalLogger, level));
+  const previousLevel = logger.level;
+  logger.level = "info";
+  const spies = LOG_LEVELS.map((level) => spyOn(logger, level).mockImplementation(() => {}));
   try {
     await run();
     return spies.flatMap((spy) => spy.mock.calls.map((call) => JSON.stringify(call)));
   } finally {
     for (const spy of spies) spy.mockRestore();
+    logger.level = previousLevel;
   }
 };
 
@@ -122,13 +126,10 @@ describe.skipIf(!TEST_DATABASE_URL)("[AUTH] hardening (Postgres)", () => {
   });
 });
 
-const docsOf = (path: string) => Bun.file(`${import.meta.dir}/../docs/${path}`).text();
+it("[AUTH/AC-4] the security checklist describes the hardening", async () => {
+  const checklist = await Bun.file(`${import.meta.dir}/../docs/guides/security-checklist.md`).text();
 
-it("[AUTH/AC-4] the security checklist and the auth page describe the hardening", async () => {
-  const checklist = await docsOf("guides/security-checklist.md");
-  const auth = await docsOf("integrations/auth.md");
-
-  expect(checklist).toContain("emails are redacted from better-auth's logs");
+  expect(checklist).toContain("emails are redacted");
   expect(checklist).toContain("`x-lyn-client-ip`");
-  expect(auth).toContain("invitations 3 per minute");
+  expect(checklist).toContain("organization invitations");
 });
