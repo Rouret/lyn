@@ -206,8 +206,9 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
   loopback or wildcard bind, otherwise `http://<hostname>:<port>`.
   Port `0` = random free port.
 - `url` getter throws if `listen()` has not been called.
-- `listen()` rejects while `starting` or `running`; a failed `onStart` resets
-  the status to `stopped`. `stop()` stops the server, runs `onStop` in reverse
+- `listen()` rejects while `starting` or `running`; a failed `onStart` runs
+  `onStop` on the features already started (reverse order, failures logged,
+  the start error is the rejection) and resets the status to `stopped`. `stop()` stops the server, runs `onStop` in reverse
   feature order (closes the pool) and unregisters the app from
   `src/shutdown.ts`. `listen()` registers it: one shared `SIGINT`/`SIGTERM`
   listener exists while at least one app runs; on a signal it detaches,

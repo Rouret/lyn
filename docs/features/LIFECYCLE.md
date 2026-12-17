@@ -20,7 +20,7 @@ verified_sha:
 - AC-4 No server is started and no shutdown signal listener stays registered after the failure.
 
 ## Driving
-1. `test/lifecycle.test.ts`: AC-1 on the test Postgres, AC-2 to AC-4 with recording features in place of the built-in ones (unverified: to prove)
+1. `test/lifecycle.test.ts`: AC-1 on the test Postgres, AC-2 to AC-4 with recording features in place of the built-in ones (verified)
 Evidence: after a rejected `listen()`, the started features are stopped and nothing keeps the process alive.
 
 ## Integration

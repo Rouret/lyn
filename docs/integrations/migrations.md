@@ -95,7 +95,8 @@ new Lyn({ database: { schema, migrateOnStart: true } });
 It reads the migrations folder from `drizzle/`, or from your
 [`lyn.config.ts`](#other-paths), relative to the directory you start the
 app from. If a migration fails, `listen()` rejects with a
-`LynDatabaseError` and the server doesn't start. Instances starting
+`LynDatabaseError`, the server doesn't start and the database connections
+are closed, so the process can exit and your platform restart it. Instances starting
 together wait for each other, so each migration runs once.
 
 Handy for prototypes and single-instance apps. With several instances,
