@@ -1,3 +1,4 @@
+import { CLIENT_IP_HEADER } from "#lyn/client-ip";
 import { UNSAFE_METHODS } from "#lyn/http-method";
 import { HTTP_STATUS } from "#lyn/http-status";
 import { ForbiddenError, LynError, NotFoundError, UnauthorizedError } from "#lyn/error";
@@ -167,8 +168,6 @@ export type GuardContext<TAuth, TGuard> = TGuard extends "optional"
       ? SignedIn<TAuth>
       : {};
 
-export const CLIENT_IP_HEADER = "x-lyn-client-ip";
-
 const AUTH_ENV_CONFIG = {
   secret: { name: "BETTER_AUTH_SECRET", type: "string", minLength: 32 },
   url: { name: "BETTER_AUTH_URL", type: "url" },
@@ -284,7 +283,6 @@ const forAuthEndpoints = (
 ) => {
   const headers = new Headers(request.headers);
   for (const name of apiKeyHeaders) headers.delete(name);
-  headers.delete(CLIENT_IP_HEADER);
   if (ip) headers.set(CLIENT_IP_HEADER, ip);
   return new Request(request, { headers });
 };

@@ -7,12 +7,12 @@ import {
 import type { EnvConfig } from "#lyn/env";
 import {
   assertTrustedOrigins,
-  CLIENT_IP_HEADER,
   LynAuthError,
   type AuthBuildInput,
   type LynAuthDefinition,
   type PinnedAuthOptions,
 } from "#lyn/features/auth";
+import { CLIENT_IP_HEADER } from "#lyn/client-ip";
 import { internalLogger } from "#lyn/logger";
 import { currentRequestLog } from "#lyn/request-log";
 import { apiKey, type ApiKeyConfigurationOptions, type ApiKeyOptions } from "@better-auth/api-key";
@@ -257,10 +257,14 @@ const RATE_LIMIT_RULES = {
   "/email-otp/send-verification-otp": EMAIL_SENDING_RULE,
   "/request-password-reset": EMAIL_SENDING_RULE,
   "/send-verification-email": EMAIL_SENDING_RULE,
+  "/organization/invite-member": EMAIL_SENDING_RULE,
   "/sign-up/*": EMAIL_SENDING_RULE,
   "/sign-in/*": SIGN_IN_RULE,
   "/two-factor/*": SIGN_IN_RULE,
 };
+
+const EMAIL_PATTERN = /[^\s@<>"'(),;:]+@[^\s@<>"'(),;:]+\.[^\s@<>"'(),;:]+/g;
+const REDACTED_EMAIL = "[email]";
 
 const AUDITED_ENDPOINTS: Record<string, string> = {
   "/sign-up/email": "auth.signUp",
@@ -460,7 +464,7 @@ const compileOptions = (
     telemetry: { enabled: false },
     logger: {
       level: "info",
-      log: (level, message) => internalLogger[level](message),
+      log: (level, message) => internalLogger[level](message.replace(EMAIL_PATTERN, REDACTED_EMAIL)),
     },
     emailAndPassword: emailAndPassword && {
       enabled: true,

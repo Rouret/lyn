@@ -467,10 +467,10 @@ refuses to start.
 | Password reset | link valid 30 minutes, signs out every session |
 | Sign-up | an existing email gets the same answer as a new one |
 | Cookies | `HttpOnly`, `SameSite=Lax`, `Secure` outside development |
-| Rate limits | sign-in and second factor 5 per minute; sign-up, password reset, magic links, codes and verification emails 3 per minute; 100 per 10 seconds otherwise; per client IP |
+| Rate limits | sign-in and second factor 5 per minute; sign-up, password reset, magic links, codes, verification emails and organization invitations 3 per minute; 100 per 10 seconds otherwise; per client IP |
 | OAuth tokens | encrypted in the database |
 | Ids | UUIDs |
-| Logs | sign-up, sign-in, sign-out, reset and revocations, with ids only. Auth requests are logged as `/api/auth/*`: some paths hold a token |
+| Logs | sign-up, sign-in, sign-out, reset and revocations, with ids only; emails in better-auth's own messages are redacted. Auth requests are logged as `/api/auth/*`: some paths hold a token |
 
 better-auth's own environment detection is not used: its origin and
 CSRF checks and its rate limits are always on, whatever `NODE_ENV` or

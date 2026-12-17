@@ -103,7 +103,8 @@ src/
   project-config.ts  loadDatabasePaths / loadAuthPaths: optional lyn.config.ts (cwd), defaults src/db/schema.ts, drizzle/,
                src/auth.ts, src/db/auth-schema.ts (CLI + migrateOnStart)
   config-error.ts  LynConfigError: invalid options or routes, thrown while building an app or a route
-  client-ip.ts createClientIpResolver: server.clientIp ("socket" | x-forwarded-for + hops | single-value header)
+  client-ip.ts createClientIpResolver: server.clientIp ("socket" | x-forwarded-for + hops | single-value header);
+               CLIENT_IP_HEADER + withoutClientIpHeader (dispatch drops any incoming x-lyn-client-ip)
   node-env.ts  isStrictNodeEnv: any NODE_ENV other than development / test / lyn-test is strict
   migrations.ts  assertMigrationsExist, applyMigrations (drizzle migrator on a reserved connection holding pg_advisory_lock)
   db.ts        public `@rouret/lyn/db` entry: re-exports drizzle-orm + drizzle-orm/pg-core (5 ambiguous types re-exported from pg-core)
@@ -178,7 +179,7 @@ Tests import `test/...` and `testing/...` via `baseUrl: "."`.
   `server.clientIp` resolver, so `server.requestIP` only runs when something
   reads it). `ctx.ip` and the rate limit default key read that `ip`. `dispatch` returns a `Response` directly when
   nothing awaits (sync handler, no `onRequest`, no middleware), a promise otherwise; `handle()`
-  always returns a promise. Steps: request id + request logger
+  always returns a promise. Steps: incoming `x-lyn-client-ip` removed (`withoutClientIpHeader`, a rebuild only when present) → request id + request logger
   (`createRequestLogger`: the pino child is created on the first line; `logRequest`
   returns early when its level is off) →
   pathname sliced from `request.url` (`pathnameOf`: Bun and `new Request` already
@@ -388,8 +389,8 @@ Users only see `new Lyn({ … })` options.
 - Schema check at construction: `getAuthTables(options)` against
   `database.schema` by **export name and property name**, which is how
   the Drizzle adapter addresses tables and columns.
-- The auth routes strip any incoming `x-lyn-client-ip` and set the
-  resolved IP. They also strip the API key headers
+- `dispatch` removes any incoming `x-lyn-client-ip`; the auth routes set the
+  resolved IP. better-auth's log messages go through `EMAIL_PATTERN` redaction. They also strip the API key headers
   (`definition.apiKeyHeaders`): better-auth's api-key hook would otherwise
   turn a key into a session on every auth endpoint (create keys, change the
   account). `authenticate` calls `getSession({ returnHeaders: true })`,

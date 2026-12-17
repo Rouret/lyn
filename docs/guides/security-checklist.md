@@ -19,6 +19,9 @@ both lists before you ship.
 - [x] With API keys, a key only works on your guarded routes, never on the auth endpoints, see [API keys](../integrations/auth.md#api-keys)
 - [x] With auth, passwords are hashed with argon2id, see [What Lyn sets for you](../integrations/auth.md#what-lyn-sets-for-you)
 - [x] Lyn's logs never hold environment values, bodies, query strings or SQL parameters, see [Keep secrets secret](best-practices.md#keep-secrets-secret)
+- [x] With auth, emails are redacted from better-auth's logs, see [What Lyn sets for you](../integrations/auth.md#what-lyn-sets-for-you)
+- [x] An incoming `x-lyn-client-ip` header is removed from every request, so a client cannot choose the IP better-auth records, see [Client IP](../essentials/server.md#client-ip)
+- [x] With auth, sign-in is limited to 5 per minute and every endpoint that sends an email, organization invitations included, to 3 per minute, per client IP, see [What Lyn sets for you](../integrations/auth.md#what-lyn-sets-for-you)
 - [x] With auth, a short or placeholder `BETTER_AUTH_SECRET` is refused; outside development, so are an `http` `BETTER_AUTH_URL` and a missing `server.clientIp`, see [Environments](../integrations/auth.md#environments)
 
 ## What you must do

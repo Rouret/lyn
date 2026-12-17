@@ -3,7 +3,7 @@ id: AUTH-APIKEY
 from: []
 paths: [src/auth.ts, src/features/auth.ts, src/features/openapi.ts]
 verify: NODE_ENV=lyn-test TEST_DATABASE_URL=postgres://lyn:lyn@localhost:54329/lyn_test bun test test/auth-api-key.test.ts
-verified_sha:
+verified_sha: c324ea7
 ---
 # API keys
 

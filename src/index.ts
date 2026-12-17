@@ -29,7 +29,11 @@ import { openapiFeature } from "#lyn/features/openapi";
 import { rateLimitFeature } from "#lyn/features/rate-limit";
 import { resolveMaxBodyBytes } from "#lyn/body";
 import { LynConfigError } from "#lyn/config-error";
-import { createClientIpResolver, type ClientIpResolver } from "#lyn/client-ip";
+import {
+  createClientIpResolver,
+  withoutClientIpHeader,
+  type ClientIpResolver,
+} from "#lyn/client-ip";
 import { isRequestHostAllowed, resolveAllowedHosts } from "#lyn/host";
 import { internalLogger, logger } from "#lyn/logger";
 import {
@@ -366,9 +370,10 @@ class Lyn<
   }
 
   private dispatch(
-    request: Request,
+    incomingRequest: Request,
     client: ClientInfo
   ): Response | Promise<Response> {
+    const request = withoutClientIpHeader(incomingRequest);
     const startedAt = performance.now();
     const requestId = resolveRequestId(request);
     const requestLogger = createRequestLogger(internalLogger, requestId);
