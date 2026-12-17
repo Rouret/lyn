@@ -437,10 +437,20 @@ class Lyn<
       throw new LynConfigError("server.hostname must be a non-empty host");
 
     this.status = "starting";
+    let startedCount = 0;
     try {
-      for (const feature of this.features) await feature.onStart?.();
+      for (const feature of this.features) {
+        await feature.onStart?.();
+        startedCount++;
+      }
     } catch (error) {
       this.status = "stopped";
+      await this.stopFeatures(this.features.slice(0, startedCount), (stopError) =>
+        internalLogger.error(
+          errorForLog(stopError),
+          "Failed to stop a feature after a failed start"
+        )
+      );
       throw error;
     }
 
@@ -500,7 +510,22 @@ class Lyn<
       this.baseUrl = null;
     }
     this.status = "stopped";
-    for (const feature of [...this.features].reverse()) await feature.onStop?.();
+    await this.stopFeatures(this.features);
+  }
+
+  private async stopFeatures(
+    features: readonly Feature[],
+    onStopError: (error: unknown) => void = (error) => {
+      throw error;
+    }
+  ) {
+    for (const feature of [...features].reverse()) {
+      try {
+        await feature.onStop?.();
+      } catch (error) {
+        onStopError(error);
+      }
+    }
   }
 }
 
