@@ -201,3 +201,14 @@ describe("[AUTH-APIKEY] OpenAPI and types", () => {
     expect(true).toBe(true);
   });
 });
+
+const AUTH_DOCS = `${import.meta.dir}/../docs/integrations/auth.md`;
+const SECURITY_CHECKLIST = `${import.meta.dir}/../docs/guides/security-checklist.md`;
+
+it("[AUTH-APIKEY/AC-9] the docs say a key never works on the auth endpoints", async () => {
+  const auth = await Bun.file(AUTH_DOCS).text();
+  const checklist = await Bun.file(SECURITY_CHECKLIST).text();
+
+  expect(auth).toContain("A key never works on the auth endpoints");
+  expect(checklist).toContain("a key only works on your guarded routes, never on the auth endpoints");
+});
