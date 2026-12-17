@@ -27,7 +27,7 @@ verified_sha:
 - AC-9 The API keys docs and the security checklist say a key only works on the app's guarded routes, never on the auth endpoints.
 
 ## Driving
-1. `test/auth-api-key.test.ts` on the test Postgres (verified)
+1. `test/auth-api-key.test.ts` on the test Postgres (verified), AC-5 to AC-8 included (verified)
 Evidence: a request with the key in the custom header acts as its owner, the default header is refused; on `<basePath>/*` every key header is stripped before better-auth sees the request.
 
 ## Integration
