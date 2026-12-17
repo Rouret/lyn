@@ -3,7 +3,7 @@ id: VALIDATION
 from: []
 paths: [src/types.ts, src/coerce.ts, src/query.ts, src/params.ts, src/request.ts, src/features/openapi.ts]
 verify: NODE_ENV=lyn-test bun test test/validation-schemas.test.ts test/validation-async.test.ts test/usage test/types.test.ts
-verified_sha: 39ec587
+verified_sha: 0d74c26
 ---
 # Common zod schemas in query and params
 
