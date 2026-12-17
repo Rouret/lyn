@@ -437,27 +437,36 @@ class Lyn<
       throw new LynConfigError("server.hostname must be a non-empty host");
 
     this.status = "starting";
+    let startedCount = 0;
     try {
-      for (const feature of this.features) await feature.onStart?.();
+      for (const feature of this.features) {
+        await feature.onStart?.();
+        startedCount++;
+      }
+      this.server = Bun.serve({
+        hostname,
+        port,
+        maxRequestBodySize: this.maxBodyBytes,
+        fetch: (request, server) => {
+          const resolveClientIp = this.resolveClientIp;
+          return this.dispatch(request, {
+            get ip() {
+              return resolveClientIp(request, () => server.requestIP(request)?.address);
+            },
+          });
+        },
+        idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
+      });
     } catch (error) {
+      await this.stopFeatures(this.features.slice(0, startedCount), (stopError) =>
+        internalLogger.error(
+          errorForLog(stopError),
+          "Failed to stop a feature after a failed start"
+        )
+      );
       this.status = "stopped";
       throw error;
     }
-
-    this.server = Bun.serve({
-      hostname,
-      port,
-      maxRequestBodySize: this.maxBodyBytes,
-      fetch: (request, server) => {
-        const resolveClientIp = this.resolveClientIp;
-        return this.dispatch(request, {
-          get ip() {
-            return resolveClientIp(request, () => server.requestIP(request)?.address);
-          },
-        });
-      },
-      idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
-    });
     this.status = "running";
 
     if (!this.config.start?.hideLynLogo) {
@@ -500,7 +509,22 @@ class Lyn<
       this.baseUrl = null;
     }
     this.status = "stopped";
-    for (const feature of [...this.features].reverse()) await feature.onStop?.();
+    await this.stopFeatures(this.features);
+  }
+
+  private async stopFeatures(
+    features: readonly Feature[],
+    onStopError: (error: unknown) => void = (error) => {
+      throw error;
+    }
+  ) {
+    for (const feature of [...features].reverse()) {
+      try {
+        await feature.onStop?.();
+      } catch (error) {
+        onStopError(error);
+      }
+    }
   }
 }
 

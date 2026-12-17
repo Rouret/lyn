@@ -216,6 +216,10 @@ const createDatabaseFeature = (
   { migrateOnStart: shouldMigrateOnStart }: { migrateOnStart?: boolean }
 ): Feature => {
   let isClosed = false;
+  const close = async () => {
+    isClosed = true;
+    await db.$client.close();
+  };
 
   return {
     context: { db },
@@ -231,12 +235,16 @@ const createDatabaseFeature = (
           `Cannot connect to the database: ${failureReason(error)}`
         );
       }
-      if (shouldMigrateOnStart) await migrateOnStart(db);
+      if (!shouldMigrateOnStart) return;
+      // listen() only stops features whose onStart succeeded: release the pool ourselves.
+      try {
+        await migrateOnStart(db);
+      } catch (error) {
+        await close();
+        throw error;
+      }
     },
-    onStop: async () => {
-      isClosed = true;
-      await db.$client.close();
-    },
+    onStop: close,
     mapError: mapPostgresError,
   };
 };
