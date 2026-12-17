@@ -95,6 +95,7 @@ describe.skipIf(!TEST_DATABASE_URL)("[LIFECYCLE] a failed migrateOnStart (Postgr
 
     await expect(app.listen()).rejects.toThrow("migrateOnStart failed");
 
-    await expect(app.db.execute(sql`select 1`)).rejects.toThrow();
+    const query = (async () => app.db.execute(sql`select 1`))();
+    await expect(query).rejects.toThrow();
   });
 });
