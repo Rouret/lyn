@@ -18,14 +18,13 @@ const readField = (
   return coerceValue(fieldType, rawValues[0]!);
 };
 
-export const parseQuery = (
+export const readQuery = (
   searchParams: URLSearchParams,
   schema: NonNullable<QuerySchema>
 ) => {
-  const rawQuery = Object.fromEntries(
+  return Object.fromEntries(
     Object.entries(schema.shape)
       .map(([key, field]) => [key, readField(searchParams, key, field)])
       .filter(([, value]) => value !== undefined)
   );
-  return schema.safeParse(rawQuery);
 };
